@@ -83,7 +83,7 @@ const workflowPages = {
             ["patientName", "Patient"],
             ["hisTestCode", "Test"],
             ["resultDate", "Result Date"],
-            ["reviewedBy", "Reviewed By"],
+            ["status", "Status"],
         ],
         queue: "technician-approval",
         detailPath: "/technicianapprovals",
@@ -212,7 +212,8 @@ const matchesQueue = (item, queue) => {
         return ["authorized", "approved", "released"].includes(status);
     }
     if (queue === "technician-approval") {
-        return !item.reviewedBy;
+        return status === "result entered"
+            || (["", "new", "pending"].includes(status) && !item.reviewedBy);
     }
     if (queue === "doctor-approval") {
         return Boolean(item.reviewedBy) && !item.authorizedBy;

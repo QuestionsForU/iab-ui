@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
 import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
@@ -392,6 +392,9 @@ export const LISResultDetailPage = () => {
     const detailsData = useSelector(state => state.api[isQuality ? "controlResultDetail" : "testResultDetail"]);
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const controlDetails = useSelector(state => state.api.controlResultDetail?.items || EMPTY_ITEMS);
     const result = dataSet?.items?.find(item => item.id === id);
 
@@ -400,16 +403,28 @@ export const LISResultDetailPage = () => {
         if (!isQuality) {
             dispatch(getData({ module: "patient", options: { recordPerPage: 0 } }));
         }
+        if (isTechnicianApproval) {
+            ["sample", "hisTest", "specimen"].forEach(relatedModule =>
+                dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
+            );
+        }
         if (isQuality) {
             dispatch(getData({ module: "controlResultDetail", options: { recordPerPage: 0 } }));
         } else if (!isRejected) {
             dispatch(getData({ module: "testResultDetail", options: { recordPerPage: 0 } }));
             dispatch(getData({ module: "testRequest", options: { recordPerPage: 0 } }));
         }
-    }, [dispatch, isQuality, isRejected, module]);
+    }, [dispatch, isQuality, isRejected, isTechnicianApproval, module]);
 
     const patient = patients.find(item => item.id === result?.patientId);
     const request = requests.find(item => item.id === result?.testRequestId);
+    const sample = samples.find(item => item.id === result?.sampleId
+        || (result?.sampleNo && item.sampleNo === result.sampleNo));
+    const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
+    const test = tests.find(item => item.id === testId);
+    const specimenName = getSampleSpecimenName(sample, request, test, specimens)
+        || result?.specimenName
+        || result?.specimenCode;
     const resultDetails = isQuality
         ? controlDetails.filter(item => item.controlResultId === id)
         : isRejected
@@ -464,23 +479,38 @@ export const LISResultDetailPage = () => {
                                         <DetailValue label="Control Period" value={result.monthName || result.resultDate} />
                                     </>
                                 ) : (
-                                    <>
-                                        <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
-                                        <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
-                                        <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
-                                        <DetailValue label="Age" value={patient?.age || result.age} />
-                                        <DetailValue label="Gender" value={patient?.gender || result.gender} />
-                                        <DetailValue label="Department" value={result.department || request?.department} />
-                                        <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
-                                        <DetailValue label="Specimen" value={result.specimenName || result.specimenCode} />
-                                        <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
-                                        <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
-                                        <DetailValue label="Report Date & Time" value={result.resultDate} />
-                                        <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
-                                        {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
-                                        {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
-                                        {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
-                                    </>
+                                    isTechnicianApproval ? (
+                                        <>
+                                            <DetailValue label="Sample No." value={sample?.sampleNo || result.sampleNo} />
+                                            <DetailValue label="Barcode" value={sample?.barcode || result.barcode} />
+                                            <DetailValue label="Patient ID" value={patient?.hisPatientId || sample?.patientId || result.patientId} />
+                                            <DetailValue label="Patient Name" value={patient?.name || sample?.patientName || result.patientName} />
+                                            <DetailValue label="Age / Gender" value={patient
+                                                ? `${patient.age || "—"} / ${patient.gender || "—"}`
+                                                : sample?.ageGender || result.ageGender} />
+                                            <DetailValue label="Test Name" value={request?.hisTestName || sample?.hisTestName || result.hisTestName || request?.hisTestCode || sample?.lisTestName || result.hisTestCode} />
+                                            <DetailValue label="Specimen" value={specimenName} />
+                                            <DetailValue label="Collection Date" value={sample?.sampleCollectionDate || result.sampleCollectionDate} />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
+                                            <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
+                                            <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
+                                            <DetailValue label="Age" value={patient?.age || result.age} />
+                                            <DetailValue label="Gender" value={patient?.gender || result.gender} />
+                                            <DetailValue label="Department" value={result.department || request?.department} />
+                                            <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
+                                            <DetailValue label="Specimen" value={specimenName} />
+                                            <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
+                                            <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
+                                            <DetailValue label="Report Date & Time" value={result.resultDate} />
+                                            <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
+                                            {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
+                                            {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
+                                            {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
+                                        </>
+                                    )
                                 )}
                             </div>
                         </section>
@@ -837,6 +867,7 @@ export const LISCommissionPage = () => {
 export const LabResultEntryPage = () => {
     const { id } = useParams();
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
@@ -918,26 +949,32 @@ export const LabResultEntryPage = () => {
                 throw new Error("This sample is missing its patient.");
             }
 
+            const testRequestId = request?.id || sample.testRequestId || sample.requestId;
+            const resultData = Object.fromEntries(Object.entries({
+                sampleId: id,
+                sampleNo: sample.sampleNo,
+                barcode: sample.barcode,
+                patientId,
+                patientName: patient?.name || sample.patientName,
+                ageGender: patient
+                    ? `${patient.age || "—"} / ${patient.gender || "—"}`
+                    : sample.ageGender,
+                testRequestId,
+                hisTestCode: request?.hisTestCode || sample.hisTestCode,
+                hisTestName: request?.hisTestName || sample.hisTestName || sample.lisTestName,
+                lisTestCode: sample.lisTestCode,
+                specimenCode: sample.specimenCode || request?.specimenCode,
+                specimenName: specimenName || sample.specimenName || request?.specimenName,
+                resultDate: new Date().toISOString(),
+                sampleCollectionDate: sample.sampleCollectionDate,
+                sampleReceivedDate: sample.sampleReceivedDate,
+            }).filter(([, value]) => value !== undefined && value !== null && value !== ""));
+
             let testResultId = existingResult?.id || createdResultId;
             if (!testResultId) {
-                const testRequestId = request?.id || sample.testRequestId || sample.requestId;
-                const resultData = {
-                    sampleId: id,
-                    sampleNo: sample.sampleNo,
-                    patientId,
-                    testRequestId,
-                    hisTestCode: request?.hisTestCode || sample.hisTestCode,
-                    lisTestCode: sample.lisTestCode,
-                    specimenCode: sample.specimenCode,
-                    specimenName: sample.specimenName,
-                    resultDate: new Date().toISOString(),
-                    sampleCollectionDate: sample.sampleCollectionDate,
-                    sampleReceivedDate: sample.sampleReceivedDate,
-                };
                 const result = await dispatch(addData({
                     module: "testResult",
-                    data: Object.fromEntries(Object.entries(resultData)
-                        .filter(([, value]) => value !== undefined && value !== null && value !== "")),
+                    data: { ...resultData, status: "Draft" },
                 })).unwrap();
                 testResultId = result.data;
                 if (!testResultId) {
@@ -974,10 +1011,29 @@ export const LabResultEntryPage = () => {
                 }
             }));
 
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...(existingResult || {}),
+                    ...resultData,
+                    id: testResultId,
+                    status: "Result Entered",
+                    reviewedBy: "",
+                    reviewDate: "",
+                    authorizedBy: "",
+                    authorizationDate: "",
+                },
+            })).unwrap();
+            await dispatch(editData({
+                module: "sample",
+                data: { ...sample, status: "Result Entered" },
+            })).unwrap();
+
             await Promise.all(["testResult", "testResultDetail"].map(module =>
                 dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
             ));
-            setSaveMessage("Results saved successfully.");
+            await dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS })).unwrap();
+            navigate(`/technicianapprovals/${testResultId}`);
         } catch (error) {
             setSaveError(error.message || "Unable to save results.");
         } finally {

@@ -19,7 +19,7 @@
         "receivedBy": { "type": "string" },
         "receivingStatus": { "type": "string", "enum": ["Pending", "Received", "Rejected"] },
         "rejectionReasonId": { "type": "string", "x-relationship": { "collection": "lookupMaster", "field": "id", "stores": "documentId" } },
-        "status": { "type": "string", "enum": ["Pending", "Collected", "Received", "Rejected", "Processing", "Completed"] }
+        "status": { "type": "string", "enum": ["Pending", "Collected", "Received", "Rejected", "Processing", "Result Entered", "Completed"] }
       },
       "required": ["sampleNo", "patientId"]
     },
@@ -30,11 +30,16 @@
         "testRequestId": { "type": "string", "x-relationship": { "collection": "testRequest", "field": "id", "stores": "documentId" } },
         "sampleId": { "type": "string", "x-relationship": { "collection": "sample", "field": "id", "stores": "documentId" } },
         "sampleNo": { "type": "string" },
+        "barcode": { "type": "string" },
+        "patientName": { "type": "string" },
+        "ageGender": { "type": "string" },
+        "hisTestName": { "type": "string" },
         "hisTestCode": { "type": "string" },
         "lisTestCode": { "type": "string" },
         "specimenCode": { "type": "string" },
         "specimenName": { "type": "string" },
         "resultDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Draft", "Result Entered", "Reviewed", "Authorized", "Rejected"] },
         "sampleCollectionDate": { "type": "string", "format": "date-time" },
         "sampleReceivedDate": { "type": "string", "format": "date-time" },
         "authorizationDate": { "type": "string", "format": "date-time" },
