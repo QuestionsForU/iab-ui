@@ -1,3 +1,5 @@
+import { formatDateValue } from "../common/dateFormatting";
+
 const workflowPages = {
     "/sample-collection": {
         title: "Sample Collection",
@@ -178,10 +180,11 @@ const getItemLabel = (item, field) => {
         status: item.collectionStatus || item.receivingStatus,
     };
     const value = item[field] ?? fallbackFields[field];
+    const formattedValue = formatDateValue(value);
+    if (formattedValue !== value) {
+        return formattedValue;
+    }
     if (value && typeof value === "object") {
-        if (typeof value.toDate === "function") {
-            return value.toDate().toISOString();
-        }
         return value.name || value.text || value.id || "";
     }
     if (typeof value === "string" || typeof value === "number") {

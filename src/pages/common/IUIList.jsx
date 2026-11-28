@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import IUIModuleMessage from './shared/IUIModuleMessage';
 import IUILookUp from '../common/shared/IUILookUp'
 import { getSampleSpecimenId } from "./listSearch";
+import { formatDate, formatDateTime, formatDateValue } from "./dateFormatting";
 
 const searchFieldsFor = (schema) => (schema?.fields || [])
     .filter(field => field.searching)
@@ -165,7 +166,7 @@ const IUIList = (props) => {
                 || item.paymentStatus
                 || "—";
         }
-        return item[fld.field];
+        return formatDateValue(item[fld.field]);
     };
 
     return (
@@ -282,8 +283,8 @@ const IUIList = (props) => {
                                                                                 </Link>
                                                                             }
                                                                             {(!fld.type || fld.type === 'text') && formatListValue(fld, item)}
-                                                                            {fld.type === 'date' && item[fld.field]?.substring(0, 10)}
-                                                                            {fld.type === 'datetime' && item[fld.field]?.substring(0, 16)?.replace('T', ' ')}
+                                                                            {fld.type === 'date' && formatDate(item[fld.field])}
+                                                                            {fld.type === 'datetime' && formatDateTime(item[fld.field])}
                                                                             {(fld.type === 'lookup') &&
                                                                                 <IUILookUp
                                                                                     value={module === "sample" && fld.field === "specimenId"

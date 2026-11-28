@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { Alert, Button, Card, Col, Container, Row, Table } from "react-bootstrap";
 import { getData } from "../../store/api-db";
+import { formatDateValue } from "../common/dateFormatting";
 
 const dashboardModules = [
     { module: "patient", title: "Patient Registration", label: "Patient Records", path: "/patients" },
@@ -15,10 +16,11 @@ const dashboardModules = [
 
 const getValue = (item, field) => {
     const value = item[field];
+    const formattedValue = formatDateValue(value);
+    if (formattedValue !== value) {
+        return formattedValue;
+    }
     if (value && typeof value === "object") {
-        if (typeof value.toDate === "function") {
-            return value.toDate().toLocaleString();
-        }
         return value.name || value.text || value.id || "—";
     }
     return value || "—";

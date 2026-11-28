@@ -3,6 +3,7 @@ import { Alert, Button, Table } from "react-bootstrap";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getData } from "../../store/api-db";
+import { formatDateValue } from "../common/dateFormatting";
 
 const currency = (amount) => {
     const value = Number(amount);
@@ -72,7 +73,7 @@ const SaleInvoiceDetailPage = () => {
                         <>
                             <div className="row">
                                 <DetailItem label="Invoice No" value={invoice.invoiceNo} />
-                                <DetailItem label="Invoice Date" value={String(invoice.invoiceDate || "").slice(0, 10)} />
+                                <DetailItem label="Invoice Date" value={formatDateValue(invoice.invoiceDate)} />
                                 <DetailItem label="Invoice Status" value={invoiceStatusLabel(invoice.invoiceStatus)} />
                                 <DetailItem label="Patient" value={invoice.patientName || patient?.name} />
                                 <DetailItem label="Patient No" value={invoice.patientNo || patient?.patientNo} />

@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
+import { formatDateValue } from "../common/dateFormatting";
 import { enrichTechnicianApprovalResult, getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
 import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
@@ -574,8 +575,9 @@ const DetailValue = ({ label, value }) => (
 );
 
 const formatValue = value => {
-    if (value && typeof value === "object" && typeof value.toDate === "function") {
-        return value.toDate().toLocaleString();
+    const formattedValue = formatDateValue(value);
+    if (formattedValue !== value) {
+        return formattedValue;
     }
     if (value && typeof value === "object") {
         return value.name || value.text || value.id || "";
