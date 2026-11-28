@@ -1,49 +1,93 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useDispatch } from "react-redux";
+import { clearLoggedInUser } from "../store/api-db";
 
 const AuthContext = createContext();
 
-const AuthProvider = ({ children }) => {
-  // State to hold the authentication token
-  const [token, setToken_] = useState(JSON.parse(sessionStorage.getItem("token")));
-  const [refreshToken, setRefreshToken_] = useState(localStorage.getItem("refreshToken"));
+const getTokenExpiration = (token) => {
+  if (!token?.accessToken || token.logout) {
+    return null;
+  }
 
-  // Function to set the authentication token
+  try {
+    const payload = token.accessToken.split(".")[1];
+    if (!payload) {
+      return null;
+    }
+
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const claims = JSON.parse(window.atob(paddedBase64));
+
+    return Number.isFinite(claims.exp) ? claims.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+};
+
+export const isTokenExpired = (token, now = Date.now()) => {
+  const expiration = getTokenExpiration(token);
+  return expiration === null || expiration <= now;
+};
+
+const clearStoredAuth = () => {
+  sessionStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
+};
+
+const readStoredToken = () => {
+  const storedToken = sessionStorage.getItem("token");
+  if (!storedToken) {
+    return null;
+  }
+
+  try {
+    const token = JSON.parse(storedToken);
+    if (!isTokenExpired(token)) {
+      return token;
+    }
+  } catch {
+    // Discard malformed persisted auth data.
+  }
+
+  clearStoredAuth();
+  return null;
+};
+
+const AuthProvider = ({ children }) => {
+  const dispatch = useDispatch();
+  const [token, setToken_] = useState(readStoredToken);
+  const [isAuthInitialized, setIsAuthInitialized] = useState(false);
+
   const setToken = (newToken) => {
-    setToken_(newToken);
+    setToken_(newToken && !isTokenExpired(newToken) ? newToken : null);
   };
 
   useEffect(() => {
-    if (token && token.logout) {
-      sessionStorage.clear();
-      localStorage.clear();
-      setRefreshToken_()
-    }
-
-    if (token && !token.logout) {
+    if (token) {
       sessionStorage.setItem("token", JSON.stringify(token));
-      setRefreshToken_(token?.refreshToken)
-    }
-
-  }, [token]);
-
-  useEffect(() => {
-    if (refreshToken) {
-      localStorage.setItem("refreshToken", refreshToken)
+      if (token.refreshToken) {
+        localStorage.setItem("refreshToken", token.refreshToken);
+      } else {
+        localStorage.removeItem("refreshToken");
+      }
     } else {
-      localStorage.removeItem("refreshToken")
+      clearStoredAuth();
+      dispatch(clearLoggedInUser());
     }
-  }, [refreshToken]);
 
-  // Memoized value of the authentication context
+    setIsAuthInitialized(true);
+  }, [dispatch, token]);
+
   const contextValue = useMemo(
     () => ({
       token,
       setToken,
+      isAuthInitialized,
     }),
-    [token]
+    [token, isAuthInitialized]
   );
 
-  // Provide the authentication context to the children components
   return (
     <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>
   );
