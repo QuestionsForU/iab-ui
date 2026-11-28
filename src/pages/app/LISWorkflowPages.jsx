@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
@@ -8,7 +8,13 @@ import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages
 const EMPTY_ITEMS = [];
 
 const SampleWorkflow = ({ config, items, loading, error }) => {
+    const dispatch = useDispatch();
+    const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isCollection = config.sampleWorkflow === "collection";
+    const [actionDate, setActionDate] = useState("");
+    const [remarks, setRemarks] = useState("");
+    const [actionError, setActionError] = useState("");
+    const [savingAction, setSavingAction] = useState(false);
     const [filters, setFilters] = useState({});
     const [appliedFilters, setAppliedFilters] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
@@ -186,8 +192,7 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                         </tbody>
                     </Table>
                     <Alert variant="info" className="mb-0">
-                        These controls reproduce the workflow layout only. Saving collection, receiving, or rejection
-                        changes is not connected to the Angular application's services.
+                        Collect, receive, recollect, and reject save the sample status for the next step in the workflow.
                     </Alert>
                 </div>
             </div>
@@ -197,10 +202,11 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                 </Modal.Header>
                 <Modal.Body>
                     {modal?.item && <p className="text-muted">Sample: {getItemLabel(modal.item, "barcode") || "—"}</p>}
+                    {actionError && <Alert variant="danger">{actionError}</Alert>}
                     {modal?.action?.includes("Reject") && (
                         <Form.Group className="mb-3">
                             <Form.Label>Reason</Form.Label>
-                            <Form.Control as="textarea" rows={3} />
+                            <Form.Control as="textarea" rows={3} value={remarks} onChange={event => setRemarks(event.target.value)} />
                         </Form.Group>
                     )}
                     {!modal?.action?.includes("Reject") && (
@@ -215,13 +221,10 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                             </Form.Group>
                             <Form.Group>
                                 <Form.Label>Remarks</Form.Label>
-                                <Form.Control as="textarea" rows={2} />
+                                <Form.Control as="textarea" rows={2} value={remarks} onChange={event => setRemarks(event.target.value)} />
                             </Form.Group>
                         </>
                     )}
-                    <Alert variant="info" className="mt-3 mb-0">
-                        This action is a UI placeholder and cannot save until the workflow service is connected.
-                    </Alert>
                 </Modal.Body>
                 <Modal.Footer>
                     <Button variant="outline-secondary" onClick={closeModal}>Cancel</Button>
@@ -237,11 +240,44 @@ export const LISWorkflowPage = () => {
     const dispatch = useDispatch();
     const config = workflowPages[location.pathname];
     const dataSet = useSelector(state => state.api[config.module]);
+    const invoices = useSelector(state => state.api.saleInvoice);
     const [search, setSearch] = useState("");
+    const reconciling = useRef(false);
 
     useEffect(() => {
-        dispatch(getData({ module: config.module, options: { recordPerPage: 0 } }));
-    }, [config.module, dispatch]);
+        dispatch(getData({
+            module: config.module,
+            options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+        }));
+        if (config.sampleWorkflow === "collection") {
+            dispatch(getData({
+                module: "saleInvoice",
+                options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            }));
+        }
+    }, [config.module, config.sampleWorkflow, dispatch]);
+
+    useEffect(() => {
+        if (config.sampleWorkflow !== "collection" || reconciling.current) {
+            return;
+        }
+        if (dataSet?.status !== "succeeded" || invoices?.status !== "succeeded") {
+            return;
+        }
+        const missing = missingCollectionSamples(invoices.items, dataSet.items);
+        if (missing.length === 0) {
+            return;
+        }
+        reconciling.current = true;
+        Promise.all(missing.map(sample => dispatch(addData({ module: "sample", data: sample })).unwrap()))
+            .then(() => dispatch(getData({
+                module: "sample",
+                options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            })).unwrap())
+            .finally(() => {
+                reconciling.current = false;
+            });
+    }, [config.sampleWorkflow, dataSet, dispatch, invoices]);
 
     const rows = useMemo(() => {
         const items = (dataSet?.items || []).filter(item => matchesQueue(item, config.queue));
