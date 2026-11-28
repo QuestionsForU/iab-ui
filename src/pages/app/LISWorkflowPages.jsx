@@ -376,10 +376,6 @@ export const LISWorkflowPage = () => {
                             }
                         </tbody>
                     </Table>
-                    <Alert variant="info" className="mb-0">
-                        This worklist is read-only in the current UI port. Collection, receiving, review, and authorization
-                        actions require the Angular application's workflow services and are not connected here.
-                    </Alert>
                 </div>
             </div>
         </>
