@@ -39,9 +39,13 @@ const IUIList = (props) => {
     useEffect(() => {
         const options = dataSetRef.current?.options;
         const persistedPageSize = options?.recordPerPage ?? defaultPageLength;
-        const pageOptions = { ...options, recordPerPage: persistedPageSize }
+        const pageOptions = {
+            ...options,
+            recordPerPage: persistedPageSize,
+            ...(schema.listFilters ? { listFilters: schema.listFilters } : {}),
+        };
         dispatch(getData({ module: module, options: pageOptions }));
-    }, [defaultPageLength, dispatch, module]);
+    }, [defaultPageLength, dispatch, module, schema.listFilters]);
 
     useEffect(() => {
         const modulePrivileges = loggedInUser?.privileges?.filter(p => p.module === module)?.map(p => p.name);

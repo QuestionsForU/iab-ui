@@ -20,6 +20,7 @@ const createListSchema = (definition) => ({
     pageSize: 10,
     searching: true,
     searchMode: "contains",
+    listFilters: definition.listFilters,
     editing: true,
     adding: true,
     actionColumn: definition.module === "sample"

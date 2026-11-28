@@ -1,4 +1,4 @@
-import { filterBySearch, sortRecords } from "./listSearch";
+import { filterByExactFields, filterBySearch, sortRecords } from "./listSearch";
 import { buildLisListSchema, lisListSearchInventory } from "../app/schema/LISModules";
 
 jest.mock("react-router-dom", () => ({ Link: () => null }));
@@ -13,6 +13,17 @@ describe("list search", () => {
         expect(filterBySearch(records, " blood ", [{ name: "hisTestCodeDescription" }]).map(item => item.id)).toEqual(["1"]);
         expect(filterBySearch(records, "t0000002", [{ name: "hisTestCode" }]).map(item => item.id)).toEqual(["2"]);
         expect(filterBySearch(records, "", [{ name: "hisTestCodeDescription" }])).toHaveLength(2);
+    });
+
+    it("filters records by exact fields without regard to case", () => {
+        const samples = [
+            { id: "received", status: "Received" },
+            { id: "pending", status: "Pending" },
+        ];
+
+        expect(filterByExactFields(samples, [{ field: "status", value: "received" }]).map(item => item.id))
+            .toEqual(["received"]);
+        expect(filterByExactFields(samples)).toEqual(samples);
     });
 
     it("sorts the current result by the selected column in either direction", () => {

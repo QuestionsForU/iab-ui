@@ -3,7 +3,7 @@ import { db, auth } from "./firebase";
 import { collection, addDoc, updateDoc, doc, getDoc, getDocs, query, where, limit, orderBy, and, or, getCountFromServer, runTransaction, setDoc } from "firebase/firestore";
 import { findDuplicate, normalizeName, validateTestRate } from "../pages/app/masterValidation";
 import { isCancelledInvoice, missingCollectionSamples, prepareSaleInvoice, sampleDocumentId } from "../pages/app/saleInvoiceBilling";
-import { filterBySearch, sortRecords } from "../pages/common/listSearch";
+import { filterByExactFields, filterBySearch, sortRecords } from "../pages/common/listSearch";
 
 const application = 'DUMMY';
 const api = {};
@@ -365,6 +365,7 @@ api.getData = async (action) => {
         const baseQuery = query(dataRef, where("application", "==", application));
         const querySnapshot = await getDocs(baseQuery);
         let records = querySnapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
+        records = filterByExactFields(records, option.listFilters);
         const term = String(option.search || "").trim();
         if (term) {
             const relatedByModule = {};

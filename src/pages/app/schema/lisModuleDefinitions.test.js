@@ -66,4 +66,8 @@ describe("LIS master forms from the bug list", () => {
             "invoiceNo", "patientId", "invoiceDate", "netAmount", "invoiceStatus", "paymentStatus"
         ]);
     });
+
+    it("limits the recent samples list to received samples", () => {
+        expect(definition("sample").listFilters).toEqual([{ field: "status", value: "Received" }]);
+    });
 });
