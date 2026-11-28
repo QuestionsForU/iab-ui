@@ -279,7 +279,7 @@ const IUIList = (props) => {
                                                                                 <Link to={`${item.id}`}>
                                                                                     {fld.schema
                                                                                         ? <IUILookUp value={item[fld.field]} schema={fld.schema} readonly={true} textonly={true} />
-                                                                                        : item[fld.field]}
+                                                                                        : formatDateValue(item[fld.field])}
                                                                                 </Link>
                                                                             }
                                                                             {(!fld.type || fld.type === 'text') && formatListValue(fld, item)}

@@ -13,6 +13,7 @@ import IUIRichText from './IUIRichText';
 import IUISignatureUpload from './IUISignatureUpload';
 import ProfileTestsField from './ProfileTestsField';
 import { isFieldVisible } from '../formValidation';
+import { formatDate, formatDateTime } from '../dateFormatting';
 
 const FieldRow = ({ inline, alignTop, wide, labelAlign, htmlFor, text, required, children }) => {
     if (inline) {
@@ -324,14 +325,16 @@ const IUIPageElement = (props) => {
                         }
                         {(fld.type === 'date' || fld.type === 'datetime') &&
                             <FieldRow labelAlign={fld.labelAlign} htmlFor={fld.field} text={fld.text} required={fld.required}>
-                                <Form.Control type={fld.type === 'datetime' ? 'datetime-local' : 'date'}
-                                    name={fld.field}
-                                    id={fld.field}
-                                    className={dirty ? (errors[fld.field] ? "is-invalid" : "is-valid") : ""}
-                                    placeholder={fld.placeholder}
-                                    value={data[fld.field]?.substring(0, fld.type === 'datetime' ? 16 : 10) || ""}
-                                    disabled={props.readonly || fld.readonly || false}
-                                    onChange={handleChange} />
+                                {props.readonly || fld.readonly
+                                    ? <div>{fld.type === 'datetime' ? formatDateTime(data[fld.field]) : formatDate(data[fld.field])}</div>
+                                    : <Form.Control type={fld.type === 'datetime' ? 'datetime-local' : 'date'}
+                                        name={fld.field}
+                                        id={fld.field}
+                                        className={dirty ? (errors[fld.field] ? "is-invalid" : "is-valid") : ""}
+                                        placeholder={fld.placeholder}
+                                        value={data[fld.field]?.substring(0, fld.type === 'datetime' ? 16 : 10) || ""}
+                                        onChange={handleChange} />
+                                }
                             </FieldRow>
                         }
                         {fld.type === 'picture-upload' &&
