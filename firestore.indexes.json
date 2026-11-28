@@ -908,6 +908,16 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "application", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "dateCreated", "order": "DESCENDING" },
+        { "fieldPath": "__name__", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "sample",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "application", "order": "ASCENDING" },
         { "fieldPath": "dateCreated", "order": "DESCENDING" },
         { "fieldPath": "__name__", "order": "DESCENDING" }
       ]

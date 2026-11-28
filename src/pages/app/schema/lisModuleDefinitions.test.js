@@ -68,6 +68,6 @@ describe("LIS master forms from the bug list", () => {
     });
 
     it("limits the recent samples list to received samples", () => {
-        expect(definition("sample").listFilters).toEqual([{ field: "status", value: "Received" }]);
+        expect(definition("sample").filters).toEqual({ name: "status", value: "Received" });
     });
 });

@@ -344,7 +344,7 @@ api.getData = async (action) => {
     if (!option.status) {
         option.status = status; //TODO Public Shared etc...
     }
-    if (option?.filters) {
+    if (option?.filters && !Array.isArray(option.filters)) {
         option.filters = api.getFilters(option?.filters);
     }
     if (option?.searchCondition) {
@@ -365,7 +365,10 @@ api.getData = async (action) => {
         const baseQuery = query(dataRef, where("application", "==", application));
         const querySnapshot = await getDocs(baseQuery);
         let records = querySnapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
-        records = filterByExactFields(records, option.listFilters);
+        records = filterByExactFields(records, (option.filters || []).map(({ name, value }) => ({
+            field: name,
+            value,
+        })));
         const term = String(option.search || "").trim();
         if (term) {
             const relatedByModule = {};

@@ -177,7 +177,7 @@ export const lisModuleDefinitions = [
             relation("rejectionReasonId", "Rejection Reason", "lookupMaster", "name"),
             choice("status", "Sample Status", ["Pending", "Collected", "Received", "Rejected", "Processing", "Completed"]),
         ],
-        listFilters: [{ field: "status", value: "Received" }],
+        filters: { name: "status", value: "Received" },
         listFields: ["sampleNo", "patientId", "specimenId", "status"],
     },
     {
