@@ -22,13 +22,6 @@ const searchFieldsFor = (schema) => (schema?.fields || [])
         } : undefined,
     }));
 
-const displayValue = (value) => {
-    if (value === undefined || value === null || value === "") {
-        return "—";
-    }
-    return value;
-};
-
 const IUIList = (props) => {
     const schema = props.schema;
     const module = schema.module;

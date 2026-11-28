@@ -10,13 +10,8 @@ import { missingCollectionSamples } from "./saleInvoiceBilling";
 const EMPTY_ITEMS = [];
 
 const SampleWorkflow = ({ config, items, loading, error }) => {
-    const dispatch = useDispatch();
-    const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isCollection = config.sampleWorkflow === "collection";
-    const [actionDate, setActionDate] = useState("");
     const [remarks, setRemarks] = useState("");
-    const [actionError, setActionError] = useState("");
-    const [savingAction, setSavingAction] = useState(false);
     const [filters, setFilters] = useState({});
     const [appliedFilters, setAppliedFilters] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
@@ -204,7 +199,6 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                 </Modal.Header>
                 <Modal.Body>
                     {modal?.item && <p className="text-muted">Sample: {getItemLabel(modal.item, "barcode") || "—"}</p>}
-                    {actionError && <Alert variant="danger">{actionError}</Alert>}
                     {modal?.action?.includes("Reject") && (
                         <Form.Group className="mb-3">
                             <Form.Label>Reason</Form.Label>
@@ -390,7 +384,6 @@ export const LISResultDetailPage = () => {
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
     const controlDetails = useSelector(state => state.api.controlResultDetail?.items || EMPTY_ITEMS);
-    const [note, setNote] = useState("");
     const result = dataSet?.items?.find(item => item.id === id);
 
     useEffect(() => {
