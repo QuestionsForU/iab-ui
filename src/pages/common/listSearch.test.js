@@ -1,7 +1,8 @@
-import { filterByExactFields, filterBySearch, sortRecords } from "./listSearch";
-import { buildLisListSchema, lisListSearchInventory } from "../app/schema/LISModules";
+import { filterByExactFields, filterBySearch, getSampleSpecimenId, sortRecords } from "./listSearch";
+import { Navigate } from "react-router-dom";
+import { buildLisListSchema, LISModuleRoutes, lisListSearchInventory } from "../app/schema/LISModules";
 
-jest.mock("react-router-dom", () => ({ Link: () => null }));
+jest.mock("react-router-dom", () => ({ Link: () => null, Navigate: () => null }));
 
 describe("list search", () => {
     const records = [
@@ -24,6 +25,12 @@ describe("list search", () => {
         expect(filterByExactFields(samples, [{ field: "status", value: "received" }]).map(item => item.id))
             .toEqual(["received"]);
         expect(filterByExactFields(samples)).toEqual(samples);
+    });
+
+    it("resolves a sample specimen from its linked test when the sample lacks one", () => {
+        const tests = [{ id: "test-1", specimenId: "specimen-1" }];
+        expect(getSampleSpecimenId({ testId: "test-1" }, tests)).toBe("specimen-1");
+        expect(getSampleSpecimenId({ testId: "test-1", specimenId: "specimen-2" }, tests)).toBe("specimen-2");
     });
 
     it("sorts the current result by the selected column in either direction", () => {
@@ -49,6 +56,17 @@ describe("list search", () => {
 });
 
 describe("LIS list search inventory", () => {
+    it("disables sample creation and redirects its add paths to the list", () => {
+        expect(buildLisListSchema("sample").adding).toBe(false);
+        expect(buildLisListSchema("specimen").adding).toBe(true);
+
+        ["/samples/add", "/samples/create"].forEach(path => {
+            const route = LISModuleRoutes.find(item => item.path === path);
+            expect(route.element.type).toBe(Navigate);
+            expect(route.element.props.to).toBe("/samples");
+        });
+    });
+
     it("gives every generated master and transaction list a contains search", () => {
         const pages = lisListSearchInventory();
         expect(pages.length).toBeGreaterThan(20);

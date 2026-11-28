@@ -39,6 +39,12 @@ describe("LIS master forms from the bug list", () => {
         expect(fieldNames("testParameter")).toEqual(["sequence", "isActive", "testId", "parameterId"]);
     });
 
+    it("allows results to link directly to a sample when there is no test request", () => {
+        const result = definition("testResult");
+        expect(result.fields.find(field => field.field === "testRequestId").required).toBe(false);
+        expect(result.fields.find(field => field.field === "sampleId").schema.module).toBe("sample");
+    });
+
     it("reduces analyzer mapping to code, description, parameter, and equipment", () => {
         const mapping = definition("testMapping");
         expect(mapping.title).toBe("Analyzer Parameter Mapping");
@@ -69,5 +75,12 @@ describe("LIS master forms from the bug list", () => {
 
     it("limits the recent samples list to received samples", () => {
         expect(definition("sample").filters).toEqual({ name: "status", value: "Received" });
+    });
+
+    it("shows test name after patient in the recent samples list", () => {
+        expect(definition("sample").listFields).toEqual([
+            "sampleNo", "patientId", "testName", "specimenId", "status"
+        ]);
+        expect(definition("sample").fields.find(field => field.field === "testName").text).toBe("Test Name");
     });
 });

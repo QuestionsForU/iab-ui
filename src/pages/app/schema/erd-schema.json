@@ -28,6 +28,7 @@
       "properties": {
         "patientId": { "type": "string", "x-relationship": { "collection": "patient", "field": "id", "stores": "documentId" } },
         "testRequestId": { "type": "string", "x-relationship": { "collection": "testRequest", "field": "id", "stores": "documentId" } },
+        "sampleId": { "type": "string", "x-relationship": { "collection": "sample", "field": "id", "stores": "documentId" } },
         "sampleNo": { "type": "string" },
         "hisTestCode": { "type": "string" },
         "lisTestCode": { "type": "string" },
@@ -44,7 +45,7 @@
         "doctorNote": { "type": "string" },
         "equipmentId": { "type": "string", "x-relationship": { "collection": "equipment", "field": "id", "stores": "documentId" } }
       },
-      "required": ["patientId", "testRequestId"]
+      "required": ["patientId"]
     },
     "radiologyResult": {
       "type": "object",

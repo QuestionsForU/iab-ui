@@ -161,11 +161,13 @@ export const lisModuleDefinitions = [
         title: "Samples",
         menuTitle: "Recent Samples",
         displayField: "sampleNo",
+        adding: false,
         routePaths: ["/samples"],
         fields: [
             text("sampleNo", "Sample No", true),
             relation("testRequestId", "Test Request", "testRequest", "sampleNo"),
             relation("patientId", "Patient", "patient", "name", true),
+            text("testName", "Test Name"),
             relation("specimenId", "Specimen", "specimen", "specimenName"),
             text("barcode", "Barcode"),
             dateTime("sampleCollectionDate", "Collection Date and Time"),
@@ -178,7 +180,7 @@ export const lisModuleDefinitions = [
             choice("status", "Sample Status", ["Pending", "Collected", "Received", "Rejected", "Processing", "Completed"]),
         ],
         filters: { name: "status", value: "Received" },
-        listFields: ["sampleNo", "patientId", "specimenId", "status"],
+        listFields: ["sampleNo", "patientId", "testName", "specimenId", "status"],
     },
     {
         module: "specimen",
@@ -328,7 +330,8 @@ export const lisModuleDefinitions = [
         displayField: "sampleNo",
         fields: [
             relation("patientId", "Patient", "patient", "name", true),
-            relation("testRequestId", "Test Request", "testRequest", "sampleNo", true),
+            relation("testRequestId", "Test Request", "testRequest", "sampleNo"),
+            relation("sampleId", "Sample", "sample", "sampleNo"),
             text("sampleNo", "Sample No"),
             text("hisTestCode", "HIS Test Code"),
             text("lisTestCode", "LIS Test Code"),

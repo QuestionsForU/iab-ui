@@ -4,10 +4,19 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
 import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
+import { getParameterRange, getReferenceRangeLabel, getResultFlag } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
 
 const EMPTY_ITEMS = [];
+const ALL_RECORDS_OPTIONS = {
+    recordPerPage: 0,
+    search: "",
+    searchCondition: null,
+    searchMode: null,
+    searchFields: null,
+    filters: null,
+};
 
 const SampleWorkflow = ({ config, items, loading, error }) => {
     const isCollection = config.sampleWorkflow === "collection";
@@ -833,14 +842,28 @@ export const LabResultEntryPage = () => {
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
     const mappings = useSelector(state => state.api.testParameter?.items || EMPTY_ITEMS);
     const parameters = useSelector(state => state.api.hisParameter?.items || EMPTY_ITEMS);
+    const units = useSelector(state => state.api.unit?.items || EMPTY_ITEMS);
+    const methods = useSelector(state => state.api.method?.items || EMPTY_ITEMS);
+    const parameterRanges = useSelector(state => state.api.parameterRange?.items || EMPTY_ITEMS);
     const existingResults = useSelector(state => state.api.testResult?.items || EMPTY_ITEMS);
     const resultDetails = useSelector(state => state.api.testResultDetail?.items || EMPTY_ITEMS);
     const [values, setValues] = useState({});
+    const [createdResultId, setCreatedResultId] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const [saveMessage, setSaveMessage] = useState("");
 
     useEffect(() => {
-        ["sample", "patient", "testRequest", "testParameter", "hisParameter", "testResult", "testResultDetail"]
-            .forEach(module => dispatch(getData({ module, options: { recordPerPage: 0 } })));
+        ["sample", "patient", "testRequest", "testParameter", "hisParameter", "unit", "method", "parameterRange", "testResult", "testResultDetail"]
+            .forEach(module => dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })));
     }, [dispatch]);
+
+    useEffect(() => {
+        setValues({});
+        setCreatedResultId("");
+        setSaveError("");
+        setSaveMessage("");
+    }, [id]);
 
     const sample = samples.find(item => item.id === id);
     const patient = patients.find(item => item.id === sample?.patientId);
@@ -852,7 +875,9 @@ export const LabResultEntryPage = () => {
         .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0)), [mappings, testId]);
 
     const existingResult = existingResults.find(item =>
-        item.sampleId === id || item.sampleNo === sample?.sampleNo || item.testRequestId === sample?.testRequestId
+        item.sampleId === id
+        || (sample?.sampleNo && item.sampleNo === sample.sampleNo)
+        || ((sample?.testRequestId || sample?.requestId) && item.testRequestId === (sample.testRequestId || sample.requestId))
     );
 
     useEffect(() => {
@@ -872,25 +897,88 @@ export const LabResultEntryPage = () => {
         });
     }, [existingResult?.id, parameters, resultDetails, testMappings]);
 
-    const saveResults = event => {
+    const saveResults = async event => {
         event.preventDefault();
-        testMappings.forEach((mapping, index) => {
-            const parameter = parameters.find(item => item.id === mapping.parameterId);
-            const key = mapping.parameterId || mapping.id || String(index);
-            const payload = {
-                testResultId: existingResult?.id || id,
-                parameterCode: parameter?.hisParamCode || "",
-                parameterName: parameter?.hisParamDescription || parameter?.name || "",
-                result: values[key] ?? "",
-                unit: parameter?.unit || "",
-                referenceRange: parameter?.referenceRange || "",
-                status: "",
-            };
-            const detail = resultDetails.find(item => item.testResultId === existingResult?.id
-                && (item.parameterCode === payload.parameterCode || item.parameterName === payload.parameterName));
-            if (detail?.id) dispatch(editData({ module: "testResultDetail", data: { ...detail, ...payload } }));
-            else dispatch(addData({ module: "testResultDetail", data: payload }));
-        });
+        setSaving(true);
+        setSaveError("");
+        setSaveMessage("");
+        try {
+            if (!sample) {
+                throw new Error("The sample is not loaded yet. Please try again.");
+            }
+            if (!testMappings.length) {
+                throw new Error("No test parameters are mapped for this test.");
+            }
+            const patientId = sample.patientId || patient?.id;
+            if (!patientId) {
+                throw new Error("This sample is missing its patient.");
+            }
+
+            let testResultId = existingResult?.id || createdResultId;
+            if (!testResultId) {
+                const testRequestId = request?.id || sample.testRequestId || sample.requestId;
+                const resultData = {
+                    sampleId: id,
+                    sampleNo: sample.sampleNo,
+                    patientId,
+                    testRequestId,
+                    hisTestCode: request?.hisTestCode || sample.hisTestCode,
+                    lisTestCode: sample.lisTestCode,
+                    specimenCode: sample.specimenCode,
+                    specimenName: sample.specimenName,
+                    resultDate: new Date().toISOString(),
+                    sampleCollectionDate: sample.sampleCollectionDate,
+                    sampleReceivedDate: sample.sampleReceivedDate,
+                };
+                const result = await dispatch(addData({
+                    module: "testResult",
+                    data: Object.fromEntries(Object.entries(resultData)
+                        .filter(([, value]) => value !== undefined && value !== null && value !== "")),
+                })).unwrap();
+                testResultId = result.data;
+                if (!testResultId) {
+                    throw new Error("The test result record was not created.");
+                }
+                setCreatedResultId(testResultId);
+            }
+
+            const detailsResponse = await dispatch(getData({
+                module: "testResultDetail",
+                options: ALL_RECORDS_OPTIONS,
+            })).unwrap();
+            const currentDetails = detailsResponse.data.items;
+            await Promise.all(testMappings.map(async (mapping, index) => {
+                const parameter = parameters.find(item => item.id === mapping.parameterId);
+                const key = mapping.parameterId || mapping.id || String(index);
+                const range = getParameterRange(parameter, parameterRanges, patient || sample);
+                const { status } = getResultFlag(values[key], range);
+                const payload = {
+                    testResultId,
+                    parameterCode: parameter?.hisParamCode || "",
+                    parameterName: parameter?.hisParamDescription || parameter?.name || "",
+                    result: values[key] ?? "",
+                    unit: units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "",
+                    referenceRange: getReferenceRangeLabel(range),
+                    status,
+                };
+                const detail = currentDetails.find(item => item.testResultId === testResultId
+                    && (item.parameterCode === payload.parameterCode || item.parameterName === payload.parameterName));
+                if (detail?.id) {
+                    await dispatch(editData({ module: "testResultDetail", data: { ...detail, ...payload } })).unwrap();
+                } else {
+                    await dispatch(addData({ module: "testResultDetail", data: payload })).unwrap();
+                }
+            }));
+
+            await Promise.all(["testResult", "testResultDetail"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            setSaveMessage("Results saved successfully.");
+        } catch (error) {
+            setSaveError(error.message || "Unable to save results.");
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -899,6 +987,8 @@ export const LabResultEntryPage = () => {
             <div className="main-card mb-3 card">
                 <div className="card-body">
                     <Form onSubmit={saveResults}>
+                        {saveError && <Alert variant="danger">{saveError}</Alert>}
+                        {saveMessage && <Alert variant="success">{saveMessage}</Alert>}
                         <section className="border rounded p-3 mb-4">
                             <h4 className="mb-3">Patient Information</h4>
                             <div className="row">
@@ -920,10 +1010,14 @@ export const LabResultEntryPage = () => {
                                     {testMappings.map((mapping, index) => {
                                         const parameter = parameters.find(item => item.id === mapping.parameterId);
                                         const key = mapping.parameterId || mapping.id || String(index);
+                                        const range = getParameterRange(parameter, parameterRanges, patient || sample);
+                                        const { flag } = getResultFlag(values[key], range);
                                         return (
                                             <tr key={key}><td>{parameter?.hisParamCode || "—"}</td><td>{parameter?.hisParamDescription || parameter?.name || "—"}</td>
                                                 <td><Form.Control aria-label={`Result for ${parameter?.hisParamDescription || parameter?.hisParamCode || "parameter"}`} value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} /></td>
-                                                <td>{parameter?.unit || "—"}</td><td>{parameter?.referenceRange || "—"}</td><td>—</td><td>{parameter?.method || "—"}</td>
+                                                <td>{units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "—"}</td>
+                                                <td>{getReferenceRangeLabel(range) || "—"}</td><td>{flag}</td>
+                                                <td>{methods.find(item => item.id === parameter?.methodId)?.name || parameter?.method || "—"}</td>
                                             </tr>
                                         );
                                     })}
@@ -931,7 +1025,7 @@ export const LabResultEntryPage = () => {
                                 </tbody>
                             </Table>
                         </section>
-                        <div className="d-flex gap-2 mt-3"><Button type="submit" variant="primary">Save Results</Button><Button as={Link} to="/samples" variant="outline-secondary">Cancel</Button></div>
+                        <div className="d-flex gap-2 mt-3"><Button type="submit" variant="primary" disabled={saving}>{saving ? "Saving..." : "Save Results"}</Button><Button as={Link} to="/samples" variant="outline-secondary">Cancel</Button></div>
                     </Form>
                 </div>
             </div>

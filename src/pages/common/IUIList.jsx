@@ -9,6 +9,7 @@ import { Button, Col, Row } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import IUIModuleMessage from './shared/IUIModuleMessage';
 import IUILookUp from '../common/shared/IUILookUp'
+import { getSampleSpecimenId } from "./listSearch";
 
 const searchFieldsFor = (schema) => (schema?.fields || [])
     .filter(field => field.searching)
@@ -27,6 +28,7 @@ const IUIList = (props) => {
     const module = schema.module;
     const modulePath = schema.routePath || `/${module}s`;
     const dataSet = useSelector((state) => state.api[module])
+    const tests = useSelector((state) => state.api.hisTest?.items || []);
     const defaultPageLength = schema.pageSize ?? 10;
     const dataSetRef = useRef(dataSet);
     dataSetRef.current = dataSet;
@@ -46,6 +48,15 @@ const IUIList = (props) => {
         };
         dispatch(getData({ module: module, options: pageOptions }));
     }, [defaultPageLength, dispatch, module, schema.filters]);
+
+    useEffect(() => {
+        if (module === "sample") {
+            dispatch(getData({
+                module: "hisTest",
+                options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            }));
+        }
+    }, [dispatch, module]);
 
     useEffect(() => {
         const modulePrivileges = loggedInUser?.privileges?.filter(p => p.module === module)?.map(p => p.name);
@@ -275,7 +286,9 @@ const IUIList = (props) => {
                                                                             {fld.type === 'datetime' && item[fld.field]?.substring(0, 16)?.replace('T', ' ')}
                                                                             {(fld.type === 'lookup') &&
                                                                                 <IUILookUp
-                                                                                    value={item[fld.field]}
+                                                                                    value={module === "sample" && fld.field === "specimenId"
+                                                                                        ? getSampleSpecimenId(item, tests)
+                                                                                        : item[fld.field]}
                                                                                     schema={fld.schema}
                                                                                     readonly={true}
                                                                                     textonly={true}
