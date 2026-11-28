@@ -282,7 +282,7 @@ const IUIList = (props) => {
                                                                                         : formatDateValue(item[fld.field])}
                                                                                 </Link>
                                                                             }
-                                                                            {(!fld.type || fld.type === 'text') && formatListValue(fld, item)}
+                                                                            {(!fld.type || fld.type === 'text' || fld.type === 'number') && formatListValue(fld, item)}
                                                                             {fld.type === 'date' && formatDate(item[fld.field])}
                                                                             {fld.type === 'datetime' && formatDateTime(item[fld.field])}
                                                                             {(fld.type === 'lookup') &&

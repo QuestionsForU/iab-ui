@@ -37,5 +37,8 @@ describe("test rate list", () => {
 
         expect(await screen.findByText("Complete Blood Count")).toBeTruthy();
         expect(screen.queryByText("test-1")).toBeNull();
+        expect(screen.getByText("350")).toBeTruthy();
+        expect(screen.getByText("500")).toBeTruthy();
+        expect(screen.getByText("0")).toBeTruthy();
     });
 });
