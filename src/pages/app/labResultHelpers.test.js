@@ -1,7 +1,28 @@
-import { getParameterRange, getReferenceRangeLabel, getResultFlag } from "./labResultHelpers";
+import {
+    getParameterRange,
+    getReferenceRangeLabel,
+    getResultFlag,
+    getSampleSpecimenName,
+} from "./labResultHelpers";
 
 describe("lab result parameter metadata", () => {
     const parameter = { id: "p1" };
+
+    it("resolves specimen name from the sample or linked test", () => {
+        const specimens = [{ id: "sp1", specimenName: "Serum" }];
+        expect(getSampleSpecimenName(
+            { specimenId: "sp1" },
+            {},
+            { specimenId: "sp1" },
+            specimens
+        )).toBe("Serum");
+        expect(getSampleSpecimenName(
+            { specimenName: "Plasma" },
+            {},
+            { specimenId: "sp1" },
+            specimens
+        )).toBe("Plasma");
+    });
 
     it("selects the range matching the patient's gender and age", () => {
         const ranges = [

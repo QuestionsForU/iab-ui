@@ -27,6 +27,18 @@ const ageInRangeUnits = (age, ageType) => {
     return age;
 };
 
+export const getSampleSpecimenName = (sample, request, test, specimens) => {
+    if (sample?.specimenName) {
+        return sample.specimenName;
+    }
+
+    const specimenId = sample?.specimenId || test?.specimenId || request?.specimenId;
+    const specimen = specimens.find(item =>
+        String(item.id) === String(specimenId) || item.specimenName === specimenId
+    );
+    return specimen?.specimenName || request?.specimenName || test?.specimenName || "";
+};
+
 export const getParameterRange = (parameter, ranges, patient) => {
     if (!parameter?.id) {
         return null;

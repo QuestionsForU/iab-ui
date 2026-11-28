@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
 import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
-import { getParameterRange, getReferenceRangeLabel, getResultFlag } from "./labResultHelpers";
+import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
 
@@ -840,6 +840,8 @@ export const LabResultEntryPage = () => {
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
+    const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const mappings = useSelector(state => state.api.testParameter?.items || EMPTY_ITEMS);
     const parameters = useSelector(state => state.api.hisParameter?.items || EMPTY_ITEMS);
     const units = useSelector(state => state.api.unit?.items || EMPTY_ITEMS);
@@ -854,7 +856,7 @@ export const LabResultEntryPage = () => {
     const [saveMessage, setSaveMessage] = useState("");
 
     useEffect(() => {
-        ["sample", "patient", "testRequest", "testParameter", "hisParameter", "unit", "method", "parameterRange", "testResult", "testResultDetail"]
+        ["sample", "patient", "testRequest", "hisTest", "specimen", "testParameter", "hisParameter", "unit", "method", "parameterRange", "testResult", "testResultDetail"]
             .forEach(module => dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })));
     }, [dispatch]);
 
@@ -869,6 +871,8 @@ export const LabResultEntryPage = () => {
     const patient = patients.find(item => item.id === sample?.patientId);
     const request = requests.find(item => item.id === (sample?.testRequestId || sample?.requestId));
     const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
+    const test = tests.find(item => item.id === testId);
+    const specimenName = getSampleSpecimenName(sample, request, test, specimens);
     const testMappings = useMemo(() => mappings
         .filter(item => item.isActive !== false && item.isActive !== "No")
         .filter(item => !testId || !item.testId || item.testId === testId)
@@ -998,7 +1002,7 @@ export const LabResultEntryPage = () => {
                                 <DetailValue label="Patient Name" value={patient?.name || sample?.patientName} />
                                 <DetailValue label="Age / Gender" value={patient ? `${patient.age || "—"} / ${patient.gender || "—"}` : sample?.ageGender} />
                                 <DetailValue label="Test Name" value={request?.hisTestName || sample?.hisTestName || request?.hisTestCode || sample?.lisTestName} />
-                                <DetailValue label="Specimen" value={sample?.specimenName || request?.specimenName} />
+                                <DetailValue label="Specimen" value={specimenName} />
                                 <DetailValue label="Collection Date" value={sample?.sampleCollectionDate} />
                             </div>
                         </section>
