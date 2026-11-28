@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
-import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
+import { enrichTechnicianApprovalResult, getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
 import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
@@ -246,6 +246,7 @@ export const LISWorkflowPage = () => {
     const config = workflowPages[location.pathname];
     const dataSet = useSelector(state => state.api[config.module]);
     const invoices = useSelector(state => state.api.saleInvoice);
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
     const [search, setSearch] = useState("");
     const reconciling = useRef(false);
 
@@ -260,7 +261,10 @@ export const LISWorkflowPage = () => {
                 options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
             }));
         }
-    }, [config.module, config.sampleWorkflow, dispatch]);
+        if (config.queue === "technician-approval") {
+            dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS }));
+        }
+    }, [config.module, config.queue, config.sampleWorkflow, dispatch]);
 
     useEffect(() => {
         if (config.sampleWorkflow !== "collection" || reconciling.current) {
@@ -285,7 +289,11 @@ export const LISWorkflowPage = () => {
     }, [config.sampleWorkflow, dataSet, dispatch, invoices]);
 
     const rows = useMemo(() => {
-        const items = (dataSet?.items || []).filter(item => matchesQueue(item, config.queue));
+        const items = (dataSet?.items || [])
+            .filter(item => matchesQueue(item, config.queue))
+            .map(item => config.queue === "technician-approval"
+                ? enrichTechnicianApprovalResult(item, samples)
+                : item);
         const term = search.trim().toLowerCase();
         if (!term) {
             return items;
@@ -293,7 +301,7 @@ export const LISWorkflowPage = () => {
         return items.filter(item => config.fields.some(([field]) =>
             String(getItemLabel(item, field)).toLowerCase().includes(term)
         ));
-    }, [config.fields, config.queue, dataSet?.items, search]);
+    }, [config.fields, config.queue, dataSet?.items, samples, search]);
     const detailPath = config.detailPath || `/${config.module}s`;
 
     if (config.sampleWorkflow) {
@@ -962,6 +970,7 @@ export const LabResultEntryPage = () => {
                 testRequestId,
                 hisTestCode: request?.hisTestCode || sample.hisTestCode,
                 hisTestName: request?.hisTestName || sample.hisTestName || sample.lisTestName,
+                testName: sample.testName || request?.hisTestName || sample.hisTestName || sample.lisTestName,
                 lisTestCode: sample.lisTestCode,
                 specimenCode: sample.specimenCode || request?.specimenCode,
                 specimenName: specimenName || sample.specimenName || request?.specimenName,

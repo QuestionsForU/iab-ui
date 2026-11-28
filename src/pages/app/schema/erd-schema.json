@@ -33,6 +33,7 @@
         "barcode": { "type": "string" },
         "patientName": { "type": "string" },
         "ageGender": { "type": "string" },
+        "testName": { "type": "string" },
         "hisTestName": { "type": "string" },
         "hisTestCode": { "type": "string" },
         "lisTestCode": { "type": "string" },

@@ -81,9 +81,9 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
+            ["sampleCollectionDate", "Collection Date"],
             ["resultDate", "Result Date"],
-            ["status", "Status"],
         ],
         queue: "technician-approval",
         detailPath: "/technicianapprovals",
@@ -190,6 +190,16 @@ const getItemLabel = (item, field) => {
     return "";
 };
 
+const enrichTechnicianApprovalResult = (result, samples) => {
+    const sample = samples.find(item => item.id === result.sampleId
+        || (result.sampleNo && item.sampleNo === result.sampleNo));
+    return {
+        ...result,
+        testName: sample?.testName || result.testName || result.hisTestName || result.hisTestCode || result.lisTestCode,
+        sampleCollectionDate: sample?.sampleCollectionDate || result.sampleCollectionDate,
+    };
+};
+
 const matchesQueue = (item, queue) => {
     const status = String(item.status || "").toLowerCase();
     const collectionStatus = String(item.collectionStatus || "").toLowerCase();
@@ -253,4 +263,4 @@ const reportRoutes = {
     "/reports/collector-commission": "Collector Commission",
 };
 
-export { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages };
+export { enrichTechnicianApprovalResult, getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages };

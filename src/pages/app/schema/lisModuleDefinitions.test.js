@@ -83,8 +83,9 @@ describe("LIS master forms from the bug list", () => {
 
     it("shows test name after patient in the recent samples list", () => {
         expect(definition("sample").listFields).toEqual([
-            "sampleNo", "patientId", "testName", "specimenId", "status"
+            "sampleNo", "patientId", "testName", "specimenId", "sampleCollectionDate"
         ]);
         expect(definition("sample").fields.find(field => field.field === "testName").text).toBe("Test Name");
+        expect(definition("sample").fields.find(field => field.field === "sampleCollectionDate").text).toBe("Collection Date");
     });
 });
