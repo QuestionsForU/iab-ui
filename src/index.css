@@ -136,6 +136,7 @@ html, body, #root {
   font-size: 12px;
   font-weight: 600;
   color: #16394a;
+  text-align: left;
 }
 
 .sale-invoice-create-card .form-control,
@@ -414,119 +415,18 @@ html, body, #root {
   .sale-invoice-create-totals {
     margin-top: 18px;
   }
-}
 
-.avilis-auth-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: #f5f7fa;
-  color: #263238;
-}
+  .parameter-range-form .iui-field {
+    grid-template-columns: 180px minmax(220px, 1fr);
+  }
 
-.avilis-auth-header {
-  min-height: 64px;
-  display: flex;
-  align-items: center;
-  padding: 10px max(24px, calc((100vw - 1140px) / 2));
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(18, 38, 63, 0.08);
-}
-
-.avilis-auth-header img {
-  display: block;
-  max-width: 190px;
-  max-height: 44px;
-  object-fit: contain;
-}
-
-.avilis-auth-main {
-  width: min(100% - 32px, 540px);
-  margin: auto;
-  padding: 48px 0;
-}
-
-.avilis-auth-main > h1 {
-  margin: 0 0 22px;
-  font-size: 28px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.avilis-auth-card {
-  padding: 32px;
-  background: #fff;
-  border: 1px solid #e3e8ef;
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(18, 38, 63, 0.08);
-}
-
-.avilis-auth-card h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.avilis-auth-card .form-label {
-  font-weight: 600;
-}
-
-.avilis-auth-submit {
-  min-height: 44px;
-  margin-top: 8px;
-}
-
-.avilis-auth-footer {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 18px 16px;
-  color: #697586;
-  font-size: 13px;
-}
-
-.iui-field {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 0.65rem;
-}
-
-.iui-field-top {
-  align-items: flex-start;
-}
-
-.iui-field-top > .form-label {
-  padding-top: 0.35rem;
-}
-
-.iui-field > .form-label {
-  flex: 0 0 34%;
-  max-width: 220px;
-  margin-bottom: 0;
-  text-align: right;
-}
-
-.iui-field > .iui-field-control,
-.iui-field > .form-control,
-.iui-field > .form-select,
-.iui-field > .input-group {
-  flex: 1 1 180px;
-  width: auto;
-  min-width: 0;
-  max-width: 420px;
-}
-
-.iui-field-wide > .iui-field-control {
-  max-width: 720px;
-}
-
-.iui-field .form-control,
-.iui-field .form-select,
-.iui-field .input-group {
-  width: 100%;
+  .parameter-range-form .iui-field > .iui-field-control,
+  .parameter-range-form .iui-field > .form-control,
+  .parameter-range-form .iui-field > .form-select,
+  .parameter-range-form .iui-field > .input-group {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 575px) {
@@ -536,5 +436,13 @@ html, body, #root {
 
   .avilis-auth-card {
     padding: 24px 18px;
+  }
+
+  .parameter-range-form .iui-field {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+
+  .parameter-range-form .iui-field > .form-label {
+    width: 140px;
   }
 }

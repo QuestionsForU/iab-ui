@@ -116,7 +116,7 @@ const IUIPageElement = (props) => {
 
     return (
         <>
-            <Row>
+            <Row className={props.id === 'parameterRange' ? 'parameter-range-form' : undefined}>
                 {schema?.map((fld, f) => isFieldVisible(fld, data) && (
                     <Col md={fld.width || 12} key={f}>
                         {fld.type === 'link' &&

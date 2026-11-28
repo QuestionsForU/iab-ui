@@ -56,4 +56,11 @@ describe("LIS master forms from the bug list", () => {
             });
         });
     });
+
+    it("shows net amount, invoice status, and payment status on sale invoice list", () => {
+        const saleInvoice = definition("saleInvoice");
+        expect(saleInvoice.listFields).toEqual([
+            "invoiceNo", "patientId", "invoiceDate", "netAmount", "invoiceStatus", "paymentStatus"
+        ]);
+    });
 });

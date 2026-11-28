@@ -20,6 +20,9 @@ const createListSchema = (definition) => ({
     searching: false,
     editing: true,
     adding: true,
+    actionColumn: definition.module === "sample"
+        ? { label: "Results", text: "Result Entry", path: "/lab-result-entry" }
+        : null,
     fields: definition.listFields.map((fieldName, index) => {
         const field = definition.fields.find(item => item.field === fieldName);
         return {

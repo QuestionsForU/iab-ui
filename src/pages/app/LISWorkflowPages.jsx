@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
-import { getData } from "../../store/api-db";
+import { addData, editData, getData } from "../../store/api-db";
 import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
 
 const EMPTY_ITEMS = [];
@@ -13,6 +13,14 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
     const [appliedFilters, setAppliedFilters] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
     const [modal, setModal] = useState(null);
+    const [actionDateTime, setActionDateTime] = useState("");
+
+    const getLocalDateTime = () => {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+    };
+
     const visibleItems = useMemo(() => {
         const filtered = (items || []).filter(item => matchesQueue(item, config.queue));
         const searchTerm = String(appliedFilters.search || "").trim().toLowerCase();
@@ -35,7 +43,14 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
             ? [...new Set([...current, id])]
             : current.filter(selectedId => selectedId !== id));
     };
-    const openModal = (action, item = null) => setModal({ action, item });
+    const openModal = (action, item = null) => {
+        setActionDateTime(getLocalDateTime());
+        setModal({ action, item });
+    };
+    const closeModal = () => {
+        setModal(null);
+        setActionDateTime("");
+    };
     const filterFields = isCollection
         ? [
             ["barcode", "Barcode"],
@@ -176,7 +191,7 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                     </Alert>
                 </div>
             </div>
-            <Modal show={Boolean(modal)} onHide={() => setModal(null)}>
+            <Modal show={Boolean(modal)} onHide={closeModal}>
                 <Modal.Header closeButton>
                     <Modal.Title>{modal?.action}</Modal.Title>
                 </Modal.Header>
@@ -192,7 +207,11 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                         <>
                             <Form.Group className="mb-3">
                                 <Form.Label>{isCollection ? "Collection Date/Time" : "Received Date/Time"}</Form.Label>
-                                <Form.Control type="datetime-local" />
+                                <Form.Control
+                                    type="datetime-local"
+                                    value={actionDateTime}
+                                    onChange={event => setActionDateTime(event.target.value)}
+                                />
                             </Form.Group>
                             <Form.Group>
                                 <Form.Label>Remarks</Form.Label>
@@ -205,7 +224,7 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                     </Alert>
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="outline-secondary" onClick={() => setModal(null)}>Cancel</Button>
+                    <Button variant="outline-secondary" onClick={closeModal}>Cancel</Button>
                     <Button variant="primary" disabled>{modal?.action?.includes("Reject") ? "Reject" : "Save"}</Button>
                 </Modal.Footer>
             </Modal>
@@ -395,65 +414,63 @@ export const LISResultDetailPage = () => {
             ) : (
                 <div className="main-card mb-3 card">
                     <div className="card-body">
-                        <h4>{isQuality ? "Control Details" : "Patient Details"}</h4>
-                        <div className="row">
-                            {isQuality ? (
-                                <>
-                                    <DetailValue label="Control Number" value={result.controlNo} />
-                                    <DetailValue label="Equipment Name" value={result.equipmentName || result.equipmentId} />
-                                    <DetailValue label="Control Period" value={result.monthName || result.resultDate} />
-                                </>
-                            ) : (
-                                <>
-                                    <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
-                                    <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
-                                    <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
-                                    <DetailValue label="Age" value={patient?.age || result.age} />
-                                    <DetailValue label="Gender" value={patient?.gender || result.gender} />
-                                    <DetailValue label="Department" value={result.department || request?.department} />
-                                    <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
-                                    <DetailValue label="Specimen" value={result.specimenName || result.specimenCode} />
-                                    <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
-                                    <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
-                                    <DetailValue label="Report Date & Time" value={result.resultDate} />
-                                    <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
-                                    {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
-                                    {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
-                                    {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
-                                </>
-                            )}
-                        </div>
-                        {!isRejected && <hr />}
-                        {!isRejected && <Table responsive bordered>
-                            <thead>
-                                <tr>
-                                    {isQuality
-                                        ? <><th>Parameter</th><th>Result</th><th>Mean</th><th>SD</th><th>CV</th><th>Status</th></>
-                                        : <><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference Range</th><th>Status</th></>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {resultDetails.map((row, index) => (
-                                    <tr key={row.id || index}>
-                                        <td>{row.parameterName || "—"}</td>
-                                        <td>{row.result ?? "—"}</td>
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">{isQuality ? "Control Details" : "Patient Information"}</h4>
+                            <div className="row">
+                                {isQuality ? (
+                                    <>
+                                        <DetailValue label="Control Number" value={result.controlNo} />
+                                        <DetailValue label="Equipment Name" value={result.equipmentName || result.equipmentId} />
+                                        <DetailValue label="Control Period" value={result.monthName || result.resultDate} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
+                                        <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
+                                        <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
+                                        <DetailValue label="Age" value={patient?.age || result.age} />
+                                        <DetailValue label="Gender" value={patient?.gender || result.gender} />
+                                        <DetailValue label="Department" value={result.department || request?.department} />
+                                        <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
+                                        <DetailValue label="Specimen" value={result.specimenName || result.specimenCode} />
+                                        <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
+                                        <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
+                                        <DetailValue label="Report Date & Time" value={result.resultDate} />
+                                        <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
+                                        {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
+                                        {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
+                                        {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
+                                    </>
+                                )}
+                            </div>
+                        </section>
+                        {!isRejected && <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Test Parameters</h4>
+                            <Table responsive bordered>
+                                <thead>
+                                    <tr>
                                         {isQuality
-                                            ? <><td>{row.mean ?? "—"}</td><td>{row.sd ?? "—"}</td><td>{row.cv ?? "—"}</td></>
-                                            : <><td>{row.unit || "—"}</td><td>{row.referenceRange || "—"}</td></>}
-                                        <td>{row.status || "—"}</td>
+                                            ? <><th>Parameter</th><th>Result</th><th>Mean</th><th>SD</th><th>CV</th><th>Status</th></>
+                                            : <><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference Range</th><th>Status</th></>}
                                     </tr>
-                                ))}
-                                {!resultDetails.length &&
-                                    <tr><td colSpan={isQuality ? 6 : 5} className="text-center text-muted">No result detail records found.</td></tr>
-                                }
-                            </tbody>
-                        </Table>}
-                        {!isQuality && (
-                            <Form.Group className="mb-3" controlId="reviewNote">
-                                <Form.Label>Note</Form.Label>
-                                <Form.Control as="textarea" rows={3} value={note} onChange={event => setNote(event.target.value)} />
-                            </Form.Group>
-                        )}
+                                </thead>
+                                <tbody>
+                                    {resultDetails.map((row, index) => (
+                                        <tr key={row.id || index}>
+                                            <td>{row.parameterName || "—"}</td>
+                                            <td>{row.result ?? "—"}</td>
+                                            {isQuality
+                                                ? <><td>{row.mean ?? "—"}</td><td>{row.sd ?? "—"}</td><td>{row.cv ?? "—"}</td></>
+                                                : <><td>{row.unit || "—"}</td><td>{row.referenceRange || "—"}</td></>}
+                                            <td>{row.status || "—"}</td>
+                                        </tr>
+                                    ))}
+                                    {!resultDetails.length &&
+                                        <tr><td colSpan={isQuality ? 6 : 5} className="text-center text-muted">No result detail records found.</td></tr>
+                                    }
+                                </tbody>
+                            </Table>
+                        </section>}
                         <div className="d-flex gap-2">
                             <Button as={Link} to={backPath} variant="outline-secondary">Back to List</Button>
                             {!isQuality && !isRejected && !isApproved && <Button disabled>Save Note</Button>}
@@ -773,6 +790,120 @@ export const LISCommissionPage = () => {
             <Alert variant="info">
                 Preview, confirmation, and payout memo generation are not connected in this UI-only port.
             </Alert>
+        </>
+    );
+};
+
+export const LabResultEntryPage = () => {
+    const { id } = useParams();
+    const dispatch = useDispatch();
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
+    const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
+    const mappings = useSelector(state => state.api.testParameter?.items || EMPTY_ITEMS);
+    const parameters = useSelector(state => state.api.hisParameter?.items || EMPTY_ITEMS);
+    const existingResults = useSelector(state => state.api.testResult?.items || EMPTY_ITEMS);
+    const resultDetails = useSelector(state => state.api.testResultDetail?.items || EMPTY_ITEMS);
+    const [values, setValues] = useState({});
+
+    useEffect(() => {
+        ["sample", "patient", "testRequest", "testParameter", "hisParameter", "testResult", "testResultDetail"]
+            .forEach(module => dispatch(getData({ module, options: { recordPerPage: 0 } })));
+    }, [dispatch]);
+
+    const sample = samples.find(item => item.id === id);
+    const patient = patients.find(item => item.id === sample?.patientId);
+    const request = requests.find(item => item.id === (sample?.testRequestId || sample?.requestId));
+    const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
+    const testMappings = useMemo(() => mappings
+        .filter(item => item.isActive !== false && item.isActive !== "No")
+        .filter(item => !testId || !item.testId || item.testId === testId)
+        .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0)), [mappings, testId]);
+
+    const existingResult = existingResults.find(item =>
+        item.sampleId === id || item.sampleNo === sample?.sampleNo || item.testRequestId === sample?.testRequestId
+    );
+
+    useEffect(() => {
+        if (!resultDetails.length && !testMappings.length) return;
+        setValues(current => {
+            const next = { ...current };
+            testMappings.forEach((mapping, index) => {
+                const parameter = parameters.find(item => item.id === mapping.parameterId);
+                const detail = resultDetails.find(item =>
+                    item.testResultId === existingResult?.id
+                    && (item.parameterCode === parameter?.hisParamCode || item.parameterName === parameter?.hisParamDescription)
+                );
+                const key = mapping.parameterId || mapping.id || String(index);
+                if (next[key] === undefined) next[key] = detail?.result ?? "";
+            });
+            return next;
+        });
+    }, [existingResult?.id, parameters, resultDetails, testMappings]);
+
+    const saveResults = event => {
+        event.preventDefault();
+        testMappings.forEach((mapping, index) => {
+            const parameter = parameters.find(item => item.id === mapping.parameterId);
+            const key = mapping.parameterId || mapping.id || String(index);
+            const payload = {
+                testResultId: existingResult?.id || id,
+                parameterCode: parameter?.hisParamCode || "",
+                parameterName: parameter?.hisParamDescription || parameter?.name || "",
+                result: values[key] ?? "",
+                unit: parameter?.unit || "",
+                referenceRange: parameter?.referenceRange || "",
+                status: "",
+            };
+            const detail = resultDetails.find(item => item.testResultId === existingResult?.id
+                && (item.parameterCode === payload.parameterCode || item.parameterName === payload.parameterName));
+            if (detail?.id) dispatch(editData({ module: "testResultDetail", data: { ...detail, ...payload } }));
+            else dispatch(addData({ module: "testResultDetail", data: payload }));
+        });
+    };
+
+    return (
+        <>
+            <div className="app-page-title"><div className="page-title-heading">Lab Result Entry</div></div>
+            <div className="main-card mb-3 card">
+                <div className="card-body">
+                    <Form onSubmit={saveResults}>
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Patient Information</h4>
+                            <div className="row">
+                                <DetailValue label="Sample No." value={sample?.sampleNo} />
+                                <DetailValue label="Barcode" value={sample?.barcode} />
+                                <DetailValue label="Patient ID" value={patient?.hisPatientId || sample?.patientId} />
+                                <DetailValue label="Patient Name" value={patient?.name || sample?.patientName} />
+                                <DetailValue label="Age / Gender" value={patient ? `${patient.age || "—"} / ${patient.gender || "—"}` : sample?.ageGender} />
+                                <DetailValue label="Test Name" value={request?.hisTestName || sample?.hisTestName || request?.hisTestCode || sample?.lisTestName} />
+                                <DetailValue label="Specimen" value={sample?.specimenName || request?.specimenName} />
+                                <DetailValue label="Collection Date" value={sample?.sampleCollectionDate} />
+                            </div>
+                        </section>
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Test Parameters</h4>
+                            <Table responsive bordered>
+                                <thead><tr><th>Parameter Code</th><th>Parameter Name</th><th>Result Value</th><th>Unit</th><th>Reference Range</th><th>Flag</th><th>Method</th></tr></thead>
+                                <tbody>
+                                    {testMappings.map((mapping, index) => {
+                                        const parameter = parameters.find(item => item.id === mapping.parameterId);
+                                        const key = mapping.parameterId || mapping.id || String(index);
+                                        return (
+                                            <tr key={key}><td>{parameter?.hisParamCode || "—"}</td><td>{parameter?.hisParamDescription || parameter?.name || "—"}</td>
+                                                <td><Form.Control aria-label={`Result for ${parameter?.hisParamDescription || parameter?.hisParamCode || "parameter"}`} value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} /></td>
+                                                <td>{parameter?.unit || "—"}</td><td>{parameter?.referenceRange || "—"}</td><td>—</td><td>{parameter?.method || "—"}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {!testMappings.length && <tr><td colSpan="7" className="text-center text-muted">No test parameters are mapped for this test.</td></tr>}
+                                </tbody>
+                            </Table>
+                        </section>
+                        <div className="d-flex gap-2 mt-3"><Button type="submit" variant="primary">Save Results</Button><Button as={Link} to="/samples" variant="outline-secondary">Cancel</Button></div>
+                    </Form>
+                </div>
+            </div>
         </>
     );
 };

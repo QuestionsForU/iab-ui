@@ -108,6 +108,24 @@ const IUIList = (props) => {
         }
     };
 
+    const formatListValue = (fld, item) => {
+        if (module === "saleInvoice" && fld.field === "netAmount") {
+            const amount = Number(item.netAmount);
+            return Number.isFinite(amount) ? `₹${amount.toFixed(2)}` : "—";
+        }
+        if (module === "saleInvoice" && fld.field === "invoiceStatus") {
+            return ["Draft", "Confirmed", "Cancelled"][Number(item.invoiceStatus)]
+                || item.invoiceStatus
+                || "—";
+        }
+        if (module === "saleInvoice" && fld.field === "paymentStatus") {
+            return ["Unpaid", "Partially Paid", "Paid"][Number(item.paymentStatus)]
+                || item.paymentStatus
+                || "—";
+        }
+        return item[fld.field];
+    };
+
     return (
         <>
             <div className="app-page-title">
@@ -190,6 +208,7 @@ const IUIList = (props) => {
                                                                     </button>}
                                                             </th>
                                                         ))}
+                                                        {schema?.actionColumn && <th>{schema.actionColumn.label}</th>}
                                                         {module === "reportTemplateConfiguration" && <th>Designer</th>}
                                                     </tr>
                                                 </thead>
@@ -220,7 +239,7 @@ const IUIList = (props) => {
                                                                                         : item[fld.field]}
                                                                                 </Link>
                                                                             }
-                                                                            {(!fld.type || fld.type === 'text') && item[fld.field]}
+                                                                            {(!fld.type || fld.type === 'text') && formatListValue(fld, item)}
                                                                             {fld.type === 'date' && item[fld.field]?.substring(0, 10)}
                                                                             {fld.type === 'datetime' && item[fld.field]?.substring(0, 16)?.replace('T', ' ')}
                                                                             {(fld.type === 'lookup') &&
@@ -233,6 +252,13 @@ const IUIList = (props) => {
                                                                             }
                                                                         </td>
                                                                     ))}
+                                                                    {schema?.actionColumn &&
+                                                                        <td>
+                                                                            <Link to={`${schema.actionColumn.path}/${item.id}`}>
+                                                                                {schema.actionColumn.text}
+                                                                            </Link>
+                                                                        </td>
+                                                                    }
                                                                     {module === "reportTemplateConfiguration" &&
                                                                         <td>
                                                                             <Link to={`${modulePath}/design/${item.id}`}>Design</Link>
