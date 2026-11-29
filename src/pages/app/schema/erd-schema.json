@@ -13,12 +13,15 @@
         "specimenId": { "type": "string", "x-relationship": { "collection": "specimen", "field": "id", "stores": "documentId" } },
         "barcode": { "type": "string" },
         "sampleCollectionDate": { "type": "string", "format": "date-time" },
+        "sampleCollectionRemarks": { "type": "string" },
         "collectedBy": { "type": "string" },
         "collectionStatus": { "type": "string", "enum": ["Pending", "Collected", "Rejected"] },
         "sampleReceivedDate": { "type": "string", "format": "date-time" },
+        "sampleReceivingRemarks": { "type": "string" },
         "receivedBy": { "type": "string" },
         "receivingStatus": { "type": "string", "enum": ["Pending", "Received", "Rejected"] },
         "rejectionReasonId": { "type": "string", "x-relationship": { "collection": "lookupMaster", "field": "id", "stores": "documentId" } },
+        "rejectionRemarks": { "type": "string" },
         "status": { "type": "string", "enum": ["Pending", "Collected", "Received", "Rejected", "Processing", "Result Entered", "ReportGenerated", "Completed"] }
       },
       "required": ["sampleNo", "patientId"]

@@ -4,7 +4,16 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
 import { formatDateValue } from "../common/dateFormatting";
-import { enrichTechnicianApprovalResult, getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
+import {
+    buildSampleWorkflowUpdate,
+    buildTechnicianApprovalUpdate,
+    enrichTechnicianApprovalResult,
+    getItemLabel,
+    matchesQueue,
+    radiologyPaths,
+    reportRoutes,
+    workflowPages,
+} from "./LISWorkflowDefinitions";
 import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
@@ -21,12 +30,16 @@ const ALL_RECORDS_OPTIONS = {
 
 const SampleWorkflow = ({ config, items, loading, error }) => {
     const isCollection = config.sampleWorkflow === "collection";
+    const dispatch = useDispatch();
+    const loggedInUser = useSelector(state => state.api.loggedInUser);
     const [remarks, setRemarks] = useState("");
     const [filters, setFilters] = useState({});
     const [appliedFilters, setAppliedFilters] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
     const [modal, setModal] = useState(null);
     const [actionDateTime, setActionDateTime] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
 
     const getLocalDateTime = () => {
         const now = new Date();
@@ -58,11 +71,47 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
     };
     const openModal = (action, item = null) => {
         setActionDateTime(getLocalDateTime());
+        setRemarks("");
+        setSaveError("");
         setModal({ action, item });
     };
     const closeModal = () => {
         setModal(null);
         setActionDateTime("");
+        setRemarks("");
+        setSaveError("");
+    };
+    const saveAction = async () => {
+        const targets = modal?.item
+            ? [modal.item]
+            : visibleItems.filter(item => selectedIds.includes(item.id));
+        if (!targets.length) {
+            setSaveError("Select at least one sample.");
+            return;
+        }
+
+        setSaving(true);
+        setSaveError("");
+        try {
+            const operator = loggedInUser?.email || loggedInUser?.user || loggedInUser?.name || "";
+            const updates = buildSampleWorkflowUpdate({
+                action: modal.action,
+                isCollection,
+                actionDateTime,
+                remarks,
+                operator,
+            });
+            await Promise.all(targets.map(item =>
+                dispatch(editData({ module: "sample", data: { ...item, ...updates } })).unwrap()
+            ));
+            await dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setSelectedIds(current => current.filter(id => !targets.some(item => item.id === id)));
+            closeModal();
+        } catch (saveError) {
+            setSaveError(saveError.message || "Unable to update the sample.");
+        } finally {
+            setSaving(false);
+        }
     };
     const filterFields = isCollection
         ? [
@@ -208,6 +257,7 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                     <Modal.Title>{modal?.action}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
+                    {saveError && <Alert variant="danger">{saveError}</Alert>}
                     {modal?.item && <p className="text-muted">Sample: {getItemLabel(modal.item, "barcode") || "—"}</p>}
                     {modal?.action?.includes("Reject") && (
                         <Form.Group className="mb-3">
@@ -234,7 +284,13 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                 </Modal.Body>
                 <Modal.Footer>
                     <Button variant="outline-secondary" onClick={closeModal}>Cancel</Button>
-                    <Button variant="primary" disabled>{modal?.action?.includes("Reject") ? "Reject" : "Save"}</Button>
+                    <Button
+                        variant="primary"
+                        disabled={saving || (!modal?.item && !selectedIds.some(id => visibleItems.some(item => item.id === id)))}
+                        onClick={saveAction}
+                    >
+                        {saving ? "Saving..." : modal?.action?.includes("Reject") ? "Reject" : "Save"}
+                    </Button>
                 </Modal.Footer>
             </Modal>
         </>
@@ -386,6 +442,7 @@ export const LISResultDetailPage = () => {
     const location = useLocation();
     const { id } = useParams();
     const dispatch = useDispatch();
+    const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isQuality = location.pathname.startsWith("/quality-controls/");
     const isRejected = location.pathname.startsWith("/rejected-samples/");
     const isApproved = location.pathname.startsWith("/approved-samples/");
@@ -435,6 +492,38 @@ export const LISResultDetailPage = () => {
         : isRejected
             ? EMPTY_ITEMS
             : (detailsData?.items || EMPTY_ITEMS).filter(item => item.testResultId === id);
+    const [approvalSaving, setApprovalSaving] = useState(false);
+    const [approvalError, setApprovalError] = useState("");
+    const [approvalMessage, setApprovalMessage] = useState("");
+    const canApprove = Boolean(result && !result.reviewedBy && matchesQueue(result, "technician-approval"));
+    const reviewer = loggedInUser?.email
+        || loggedInUser?.user
+        || loggedInUser?.name
+        || [loggedInUser?.firstName, loggedInUser?.lastName].filter(Boolean).join(" ");
+    const approveResult = async () => {
+        if (!canApprove || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setApprovalSaving(true);
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildTechnicianApprovalUpdate(reviewer),
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result approved and moved to Doctor Approval.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to approve this result.");
+        } finally {
+            setApprovalSaving(false);
+        }
+    };
     const backPath = isQuality
         ? "/quality-controls"
         : isRejected
@@ -549,12 +638,21 @@ export const LISResultDetailPage = () => {
                         <div className="d-flex gap-2">
                             <Button as={Link} to={backPath} variant="outline-secondary">Back to List</Button>
                             {!isQuality && !isRejected && !isApproved && <Button disabled>Save Note</Button>}
-                            {isTechnicianApproval && <><Button variant="success" disabled>Approve</Button><Button variant="danger" disabled>Reject</Button></>}
+                            {isTechnicianApproval && <>
+                                <Button variant="success" disabled={!canApprove || approvalSaving} onClick={approveResult}>
+                                    {approvalSaving ? "Approving..." : "Approve"}
+                                </Button>
+                                <Button variant="danger" disabled>Reject</Button>
+                            </>}
                             {isDoctorApproval && <><Button variant="success" disabled>Authorize</Button><Button variant="danger" disabled>Reject</Button></>}
                             {isRejected && <Button variant="primary" disabled>Re-Run Sample</Button>}
                         </div>
+                        {approvalError && <Alert variant="danger" className="mt-3 mb-0">{approvalError}</Alert>}
+                        {approvalMessage && <Alert variant="success" className="mt-3 mb-0">{approvalMessage}</Alert>}
                         <Alert variant="info" className="mt-3 mb-0">
-                            Result review and authorization controls are presentational only and do not change Firestore records.
+                            {isTechnicianApproval
+                                ? "Approving marks the result as Reviewed and sends it to Doctor Approval."
+                                : "Result review and authorization controls are presentational only and do not change Firestore records."}
                         </Alert>
                     </div>
                 </div>

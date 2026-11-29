@@ -203,6 +203,53 @@ const enrichTechnicianApprovalResult = (result, samples) => {
     };
 };
 
+const buildSampleWorkflowUpdate = ({ action, isCollection, actionDateTime, remarks = "", operator = "" }) => {
+    const note = String(remarks).trim();
+    if (action.includes("Reject")) {
+        return {
+            status: "Rejected",
+            rejectionRemarks: note,
+            ...(isCollection ? { collectionStatus: "Rejected" } : { receivingStatus: "Rejected" }),
+        };
+    }
+
+    const actionDate = new Date(actionDateTime);
+    if (!actionDateTime || Number.isNaN(actionDate.getTime())) {
+        throw new Error("Enter a valid collection or receiving date and time.");
+    }
+
+    if (isCollection) {
+        return {
+            status: "Collected",
+            collectionStatus: "Collected",
+            sampleCollectionDate: actionDate.toISOString(),
+            sampleCollectionRemarks: note,
+            ...(operator ? { collectedBy: operator } : {}),
+        };
+    }
+
+    return {
+        status: "Received",
+        receivingStatus: "Received",
+        sampleReceivedDate: actionDate.toISOString(),
+        sampleReceivingRemarks: note,
+        ...(operator ? { receivedBy: operator } : {}),
+    };
+};
+
+const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the technician approving this result.");
+    }
+
+    return {
+        status: "Reviewed",
+        reviewedBy: reviewerName,
+        reviewDate: reviewedAt.toISOString(),
+    };
+};
+
 const matchesQueue = (item, queue) => {
     const status = String(item.status || "").toLowerCase();
     const collectionStatus = String(item.collectionStatus || "").toLowerCase();
@@ -225,8 +272,10 @@ const matchesQueue = (item, queue) => {
         return ["authorized", "approved", "released"].includes(status);
     }
     if (queue === "technician-approval") {
-        return ["reportgenerated", "result entered"].includes(status)
-            || (["", "new", "pending"].includes(status) && !item.reviewedBy);
+        return !item.reviewedBy && (
+            ["reportgenerated", "result entered"].includes(status)
+            || ["", "new", "pending"].includes(status)
+        );
     }
     if (queue === "doctor-approval") {
         return Boolean(item.reviewedBy) && !item.authorizedBy;
@@ -266,4 +315,13 @@ const reportRoutes = {
     "/reports/collector-commission": "Collector Commission",
 };
 
-export { enrichTechnicianApprovalResult, getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages };
+export {
+    buildSampleWorkflowUpdate,
+    buildTechnicianApprovalUpdate,
+    enrichTechnicianApprovalResult,
+    getItemLabel,
+    matchesQueue,
+    radiologyPaths,
+    reportRoutes,
+    workflowPages,
+};
