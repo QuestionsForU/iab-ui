@@ -48,6 +48,8 @@
         "sampleReceivedDate": { "type": "string", "format": "date-time" },
         "authorizationDate": { "type": "string", "format": "date-time" },
         "authorizedBy": { "type": "string" },
+        "rejectedDate": { "type": "string", "format": "date-time" },
+        "rejectedBy": { "type": "string" },
         "reviewDate": { "type": "string", "format": "date-time" },
         "reviewedBy": { "type": "string" },
         "technicianNote": { "type": "string" },

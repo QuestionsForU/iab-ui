@@ -350,6 +350,8 @@ export const lisModuleDefinitions = [
             dateTime("sampleReceivedDate", "Sample Received Date"),
             dateTime("authorizationDate", "Authorization Date"),
             text("authorizedBy", "Authorized By"),
+            dateTime("rejectedDate", "Rejected Date"),
+            text("rejectedBy", "Rejected By"),
             dateTime("reviewDate", "Review Date"),
             text("reviewedBy", "Reviewed By"),
             longText("technicianNote", "Technician Note"),

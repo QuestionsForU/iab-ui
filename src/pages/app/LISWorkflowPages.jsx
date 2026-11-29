@@ -10,6 +10,8 @@ import {
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,
+    buildDoctorAuthorizationUpdate,
+    buildDoctorRejectionUpdate,
     radiologyPaths,
     reportRoutes,
     workflowPages,
@@ -495,17 +497,21 @@ export const LISResultDetailPage = () => {
     const [savingAction, setSavingAction] = useState("");
     const [approvalError, setApprovalError] = useState("");
     const [approvalMessage, setApprovalMessage] = useState("");
-    const [technicianNote, setTechnicianNote] = useState("");
+    const [reviewNote, setReviewNote] = useState("");
     const approvalSaving = Boolean(savingAction);
     const canApprove = Boolean(result && !result.reviewedBy && matchesQueue(result, "technician-approval"));
     const canReject = canApprove && !approvalSaving;
+    const canAuthorize = Boolean(result && matchesQueue(result, "doctor-approval"));
+    const canRejectAsDoctor = canAuthorize && !approvalSaving;
+    const noteField = isDoctorApproval ? "doctorNote" : "technicianNote";
+    const savedReviewNote = result?.[noteField] || "";
     const reviewer = loggedInUser?.email
         || loggedInUser?.user
         || loggedInUser?.name
         || [loggedInUser?.firstName, loggedInUser?.lastName].filter(Boolean).join(" ");
     useEffect(() => {
-        setTechnicianNote(result?.technicianNote || "");
-    }, [id, result?.technicianNote]);
+        setReviewNote(savedReviewNote);
+    }, [id, noteField, savedReviewNote]);
     const approveResult = async () => {
         if (!canApprove || approvalSaving) {
             return;
@@ -530,8 +536,8 @@ export const LISResultDetailPage = () => {
             setSavingAction("");
         }
     };
-    const saveTechnicianNote = async () => {
-        if (!isTechnicianApproval || !result || approvalSaving) {
+    const saveReviewNote = async () => {
+        if ((!isTechnicianApproval && !isDoctorApproval) || !result || approvalSaving) {
             return;
         }
 
@@ -541,12 +547,12 @@ export const LISResultDetailPage = () => {
         try {
             await dispatch(editData({
                 module: "testResult",
-                data: { ...result, technicianNote },
+                data: { ...result, [noteField]: reviewNote },
             })).unwrap();
             await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
-            setApprovalMessage("Technician note saved.");
+            setApprovalMessage(`${isDoctorApproval ? "Doctor" : "Technician"} note saved.`);
         } catch (error) {
-            setApprovalError(error.message || "Unable to save the technician note.");
+            setApprovalError(error.message || `Unable to save the ${isDoctorApproval ? "doctor" : "technician"} note.`);
         } finally {
             setSavingAction("");
         }
@@ -566,11 +572,60 @@ export const LISResultDetailPage = () => {
                     ...result,
                     ...buildTechnicianApprovalUpdate(reviewer),
                     status: "Rejected",
-                    technicianNote,
+                    technicianNote: reviewNote,
                 },
             })).unwrap();
             await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
             setApprovalMessage("Result rejected and removed from Technician Approval.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to reject this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const authorizeResult = async () => {
+        if (!canAuthorize || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("authorize");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildDoctorAuthorizationUpdate(reviewer),
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result authorized and moved to Approved Samples.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to authorize this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const rejectAsDoctor = async () => {
+        if (!canRejectAsDoctor) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("doctor-reject");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildDoctorRejectionUpdate(reviewer),
+                    doctorNote: reviewNote,
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result rejected and removed from Doctor Approval.");
         } catch (error) {
             setApprovalError(error.message || "Unable to reject this result.");
         } finally {
@@ -688,23 +743,23 @@ export const LISResultDetailPage = () => {
                                 </tbody>
                             </Table>
                         </section>}
-                        {isTechnicianApproval && (
+                        {(isTechnicianApproval || isDoctorApproval) && (
                             <Form.Group className="mb-3">
-                                <Form.Label htmlFor="technician-note">Technician Note</Form.Label>
+                                <Form.Label htmlFor="review-note">{isDoctorApproval ? "Doctor Note" : "Technician Note"}</Form.Label>
                                 <Form.Control
-                                    id="technician-note"
+                                    id="review-note"
                                     as="textarea"
                                     rows={3}
-                                    value={technicianNote}
-                                    onChange={event => setTechnicianNote(event.target.value)}
+                                    value={reviewNote}
+                                    onChange={event => setReviewNote(event.target.value)}
                                 />
                             </Form.Group>
                         )}
                         <div className="d-flex gap-2">
                             <Button as={Link} to={backPath} variant="outline-secondary">Back to List</Button>
-                            {!isQuality && !isRejected && !isApproved && !isTechnicianApproval && <Button disabled>Save Note</Button>}
+                            {!isQuality && !isRejected && !isApproved && !isTechnicianApproval && !isDoctorApproval && <Button disabled>Save Note</Button>}
                             {isTechnicianApproval && <>
-                                <Button variant="primary" disabled={!result || approvalSaving} onClick={saveTechnicianNote}>
+                                <Button variant="primary" disabled={!result || approvalSaving} onClick={saveReviewNote}>
                                     {savingAction === "note" ? "Saving..." : "Save Note"}
                                 </Button>
                                 <Button variant="success" disabled={!canApprove || approvalSaving} onClick={approveResult}>
@@ -714,7 +769,17 @@ export const LISResultDetailPage = () => {
                                     {savingAction === "reject" ? "Rejecting..." : "Reject"}
                                 </Button>
                             </>}
-                            {isDoctorApproval && <><Button variant="success" disabled>Authorize</Button><Button variant="danger" disabled>Reject</Button></>}
+                            {isDoctorApproval && <>
+                                <Button variant="primary" disabled={!result || approvalSaving} onClick={saveReviewNote}>
+                                    {savingAction === "note" ? "Saving..." : "Save Note"}
+                                </Button>
+                                <Button variant="success" disabled={!canAuthorize || approvalSaving} onClick={authorizeResult}>
+                                    {savingAction === "authorize" ? "Authorizing..." : "Authorize"}
+                                </Button>
+                                <Button variant="danger" disabled={!canRejectAsDoctor} onClick={rejectAsDoctor}>
+                                    {savingAction === "doctor-reject" ? "Rejecting..." : "Reject"}
+                                </Button>
+                            </>}
                             {isRejected && <Button variant="primary" disabled>Re-Run Sample</Button>}
                         </div>
                         {approvalError && <Alert variant="danger" className="mt-3 mb-0">{approvalError}</Alert>}
@@ -722,7 +787,9 @@ export const LISResultDetailPage = () => {
                         <Alert variant="info" className="mt-3 mb-0">
                             {isTechnicianApproval
                                 ? "Approving sends the result to Doctor Approval. Rejecting removes it from the Technician Approval queue."
-                                : "Result review and authorization controls are presentational only and do not change Firestore records."}
+                                : isDoctorApproval
+                                    ? "Authorizing moves the result to Approved Samples. Rejecting removes it from Doctor Approval."
+                                    : "Result review and authorization controls are presentational only and do not change Firestore records."}
                         </Alert>
                     </div>
                 </div>

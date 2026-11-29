@@ -250,6 +250,32 @@ const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
     };
 };
 
+const buildDoctorAuthorizationUpdate = (reviewer, authorizedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the doctor authorizing this result.");
+    }
+
+    return {
+        status: "Authorized",
+        authorizedBy: reviewerName,
+        authorizationDate: authorizedAt.toISOString(),
+    };
+};
+
+const buildDoctorRejectionUpdate = (reviewer, rejectedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the doctor rejecting this result.");
+    }
+
+    return {
+        status: "Rejected",
+        rejectedBy: reviewerName,
+        rejectedDate: rejectedAt.toISOString(),
+    };
+};
+
 const matchesQueue = (item, queue) => {
     const status = String(item.status || "").toLowerCase();
     const collectionStatus = String(item.collectionStatus || "").toLowerCase();
@@ -316,6 +342,8 @@ const reportRoutes = {
 };
 
 export {
+    buildDoctorAuthorizationUpdate,
+    buildDoctorRejectionUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
     enrichTechnicianApprovalResult,

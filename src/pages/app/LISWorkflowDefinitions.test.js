@@ -1,4 +1,6 @@
 import {
+    buildDoctorAuthorizationUpdate,
+    buildDoctorRejectionUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
     enrichTechnicianApprovalResult,
@@ -74,6 +76,42 @@ describe("technician approval queue", () => {
             status: "Rejected",
             reviewedBy: "technician@example.com",
         }, "doctor-approval")).toBe(false);
+    });
+
+    it("moves an authorized result from doctor approval to approved samples", () => {
+        const update = buildDoctorAuthorizationUpdate(
+            "doctor@example.com",
+            new Date("2026-11-29T03:30:00.000Z")
+        );
+        const authorizedResult = {
+            reviewedBy: "technician@example.com",
+            ...update,
+        };
+
+        expect(authorizedResult).toMatchObject({
+            status: "Authorized",
+            authorizedBy: "doctor@example.com",
+            authorizationDate: "2026-11-29T03:30:00.000Z",
+        });
+        expect(matchesQueue(authorizedResult, "doctor-approval")).toBe(false);
+        expect(matchesQueue(authorizedResult, "approved")).toBe(true);
+    });
+
+    it("records doctor rejection without retaining the result in doctor approval", () => {
+        const rejectedResult = {
+            reviewedBy: "technician@example.com",
+            ...buildDoctorRejectionUpdate(
+                "doctor@example.com",
+                new Date("2026-11-29T03:45:00.000Z")
+            ),
+        };
+
+        expect(rejectedResult).toMatchObject({
+            status: "Rejected",
+            rejectedBy: "doctor@example.com",
+            rejectedDate: "2026-11-29T03:45:00.000Z",
+        });
+        expect(matchesQueue(rejectedResult, "doctor-approval")).toBe(false);
     });
 
     it("requires a reviewer identity when approving a result", () => {
