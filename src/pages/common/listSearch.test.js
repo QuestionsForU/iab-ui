@@ -1,6 +1,7 @@
 import { filterByExactFields, filterBySearch, getSampleSpecimenId, sortRecords } from "./listSearch";
 import { Navigate } from "react-router-dom";
 import { buildLisListSchema, LISModuleRoutes, lisListSearchInventory } from "../app/schema/LISModules";
+import { patientListSchema } from "../app/schema/Patients";
 
 jest.mock("react-router-dom", () => ({ Link: () => null, Navigate: () => null }));
 
@@ -85,5 +86,25 @@ describe("LIS list search inventory", () => {
             "Analyzer Parameter Mapping",
             "Sale Invoice",
         ]));
+    });
+});
+
+describe("Patient Master list search", () => {
+    it("uses contains search over the configured patient fields", () => {
+        expect(patientListSchema.searching).toBe(true);
+        expect(patientListSchema.searchMode).toBe("contains");
+
+        const searchableFields = patientListSchema.fields
+            .filter(field => field.searching)
+            .map(field => ({ name: field.field }));
+
+        const patients = [
+            { id: "1", patientNo: "PAT000001", name: "Anita Das", phoneNumber: "9876543210", gender: "Female", age: 32 },
+            { id: "2", patientNo: "PAT000002", name: "Rahul Sen", phoneNumber: "9123456780", gender: "Male", age: 45 },
+        ];
+
+        expect(filterBySearch(patients, "anita", searchableFields).map(item => item.id)).toEqual(["1"]);
+        expect(filterBySearch(patients, "912345", searchableFields).map(item => item.id)).toEqual(["2"]);
+        expect(filterBySearch(patients, "PAT000001", searchableFields).map(item => item.id)).toEqual(["1"]);
     });
 });
