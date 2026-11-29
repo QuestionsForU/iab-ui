@@ -278,7 +278,7 @@ const matchesQueue = (item, queue) => {
         );
     }
     if (queue === "doctor-approval") {
-        return Boolean(item.reviewedBy) && !item.authorizedBy;
+        return Boolean(item.reviewedBy) && !item.authorizedBy && status !== "rejected";
     }
     if (queue === "approved") {
         return Boolean(item.authorizedBy);

@@ -69,6 +69,13 @@ describe("technician approval queue", () => {
         expect(matchesQueue(reviewedResult, "doctor-approval")).toBe(true);
     });
 
+    it("does not send rejected results to doctor approval", () => {
+        expect(matchesQueue({
+            status: "Rejected",
+            reviewedBy: "technician@example.com",
+        }, "doctor-approval")).toBe(false);
+    });
+
     it("requires a reviewer identity when approving a result", () => {
         expect(() => buildTechnicianApprovalUpdate(" ")).toThrow(
             "Unable to identify the technician approving this result."
