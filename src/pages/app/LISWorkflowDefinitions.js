@@ -225,7 +225,7 @@ const matchesQueue = (item, queue) => {
         return ["authorized", "approved", "released"].includes(status);
     }
     if (queue === "technician-approval") {
-        return status === "result entered"
+        return ["reportgenerated", "result entered"].includes(status)
             || (["", "new", "pending"].includes(status) && !item.reviewedBy);
     }
     if (queue === "doctor-approval") {

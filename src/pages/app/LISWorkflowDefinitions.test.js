@@ -6,7 +6,8 @@ import {
 } from "./LISWorkflowDefinitions";
 
 describe("technician approval queue", () => {
-    it("includes result-entered records and excludes drafts", () => {
+    it("includes generated reports and excludes drafts", () => {
+        expect(matchesQueue({ status: "ReportGenerated" }, "technician-approval")).toBe(true);
         expect(matchesQueue({ status: "Result Entered" }, "technician-approval")).toBe(true);
         expect(matchesQueue({ status: "Draft" }, "technician-approval")).toBe(false);
     });
@@ -14,7 +15,7 @@ describe("technician approval queue", () => {
     it("keeps legacy unreviewed records visible and displays their status", () => {
         const legacyResult = { status: "new", reviewedBy: "" };
         expect(matchesQueue(legacyResult, "technician-approval")).toBe(true);
-        expect(getItemLabel({ status: "Result Entered" }, "status")).toBe("Result Entered");
+        expect(getItemLabel({ status: "ReportGenerated" }, "status")).toBe("ReportGenerated");
     });
 
     it("uses the sample test name and collection date without a status column", () => {

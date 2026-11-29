@@ -1024,7 +1024,7 @@ export const LabResultEntryPage = () => {
                     ...(existingResult || {}),
                     ...resultData,
                     id: testResultId,
-                    status: "Result Entered",
+                    status: "ReportGenerated",
                     reviewedBy: "",
                     reviewDate: "",
                     authorizedBy: "",
@@ -1033,7 +1033,7 @@ export const LabResultEntryPage = () => {
             })).unwrap();
             await dispatch(editData({
                 module: "sample",
-                data: { ...sample, status: "Result Entered" },
+                data: { ...sample, status: "ReportGenerated" },
             })).unwrap();
 
             await Promise.all(["testResult", "testResultDetail"].map(module =>

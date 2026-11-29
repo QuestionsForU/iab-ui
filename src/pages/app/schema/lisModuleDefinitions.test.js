@@ -44,9 +44,9 @@ describe("LIS master forms from the bug list", () => {
         expect(result.fields.find(field => field.field === "testRequestId").required).toBe(false);
         expect(result.fields.find(field => field.field === "sampleId").schema.module).toBe("sample");
         expect(result.fields.find(field => field.field === "status").schema.items.map(item => item.name))
-            .toContain("Result Entered");
+            .toContain("ReportGenerated");
         expect(definition("sample").fields.find(field => field.field === "status").schema.items.map(item => item.name))
-            .toContain("Result Entered");
+            .toContain("ReportGenerated");
     });
 
     it("reduces analyzer mapping to code, description, parameter, and equipment", () => {
