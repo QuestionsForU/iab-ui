@@ -1,25 +1,54 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
+import { formatDateValue } from "../common/dateFormatting";
+import {
+    buildSampleWorkflowUpdate,
+    buildTechnicianApprovalUpdate,
+    enrichTechnicianApprovalResult,
+    getItemLabel,
+    matchesQueue,
+    buildDoctorAuthorizationUpdate,
+    buildDoctorRejectionUpdate,
+    radiologyPaths,
+    reportRoutes,
+    workflowPages,
+} from "./LISWorkflowDefinitions";
+import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
-import { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages } from "./LISWorkflowDefinitions";
+
 
 const EMPTY_ITEMS = [];
+const ALL_RECORDS_OPTIONS = {
+    recordPerPage: 0,
+    search: "",
+    searchCondition: null,
+    searchMode: null,
+    searchFields: null,
+    filters: null,
+};
 
 const SampleWorkflow = ({ config, items, loading, error }) => {
+    const isCollection = config.sampleWorkflow === "collection";
     const dispatch = useDispatch();
     const loggedInUser = useSelector(state => state.api.loggedInUser);
-    const isCollection = config.sampleWorkflow === "collection";
-    const [actionDate, setActionDate] = useState("");
     const [remarks, setRemarks] = useState("");
-    const [actionError, setActionError] = useState("");
-    const [savingAction, setSavingAction] = useState(false);
     const [filters, setFilters] = useState({});
     const [appliedFilters, setAppliedFilters] = useState({});
     const [selectedIds, setSelectedIds] = useState([]);
     const [modal, setModal] = useState(null);
+    const [actionDateTime, setActionDateTime] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+
+    const getLocalDateTime = () => {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+    };
+
     const visibleItems = useMemo(() => {
         const filtered = (items || []).filter(item => matchesQueue(item, config.queue));
         const searchTerm = String(appliedFilters.search || "").trim().toLowerCase();
@@ -43,53 +72,47 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
             : current.filter(selectedId => selectedId !== id));
     };
     const openModal = (action, item = null) => {
-        setActionError("");
+        setActionDateTime(getLocalDateTime());
         setRemarks("");
-        setActionDate("");
+        setSaveError("");
         setModal({ action, item });
     };
-    const persistAction = async () => {
+    const closeModal = () => {
+        setModal(null);
+        setActionDateTime("");
+        setRemarks("");
+        setSaveError("");
+    };
+    const saveAction = async () => {
         const targets = modal?.item
             ? [modal.item]
-            : (items || []).filter(item => selectedIds.includes(item.id) && visibleItems.some(visible => visible.id === item.id));
+            : visibleItems.filter(item => selectedIds.includes(item.id));
         if (!targets.length) {
+            setSaveError("Select at least one sample.");
             return;
         }
-        setSavingAction(true);
-        setActionError("");
+
+        setSaving(true);
+        setSaveError("");
         try {
-            for (const item of targets) {
-                const update = { ...item, id: item.id };
-                if (modal.action.includes("Reject")) {
-                    update.collectionStatus = "Rejected";
-                    update.status = "Rejected";
-                    update.rejectionRemarks = remarks;
-                } else if (modal.action.includes("Recollect")) {
-                    update.collectionStatus = "Pending";
-                    update.status = "Pending";
-                    update.collectionRemarks = remarks;
-                } else if (isCollection) {
-                    update.collectionStatus = "Collected";
-                    update.status = "Collected";
-                    update.sampleCollectionDate = actionDate || new Date().toISOString();
-                    update.collectedBy = loggedInUser?.name || loggedInUser?.email || item.collectedBy || "";
-                    update.collectionRemarks = remarks;
-                } else {
-                    update.receivingStatus = "Received";
-                    update.status = "Received";
-                    update.sampleReceivedDate = actionDate || new Date().toISOString();
-                    update.receivedBy = loggedInUser?.name || loggedInUser?.email || item.receivedBy || "";
-                    update.receivingRemarks = remarks;
-                }
-                await dispatch(editData({ module: "sample", data: update })).unwrap();
-            }
-            setModal(null);
-            setSelectedIds([]);
-            dispatch(getData({ module: "sample", options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null } }));
+            const operator = loggedInUser?.email || loggedInUser?.user || loggedInUser?.name || "";
+            const updates = buildSampleWorkflowUpdate({
+                action: modal.action,
+                isCollection,
+                actionDateTime,
+                remarks,
+                operator,
+            });
+            await Promise.all(targets.map(item =>
+                dispatch(editData({ module: "sample", data: { ...item, ...updates } })).unwrap()
+            ));
+            await dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setSelectedIds(current => current.filter(id => !targets.some(item => item.id === id)));
+            closeModal();
         } catch (saveError) {
-            setActionError(saveError.message || "Unable to save the sample update.");
+            setSaveError(saveError.message || "Unable to update the sample.");
         } finally {
-            setSavingAction(false);
+            setSaving(false);
         }
     };
     const filterFields = isCollection
@@ -231,13 +254,13 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                     </Alert>
                 </div>
             </div>
-            <Modal show={Boolean(modal)} onHide={() => setModal(null)}>
+            <Modal show={Boolean(modal)} onHide={closeModal}>
                 <Modal.Header closeButton>
                     <Modal.Title>{modal?.action}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
+                    {saveError && <Alert variant="danger">{saveError}</Alert>}
                     {modal?.item && <p className="text-muted">Sample: {getItemLabel(modal.item, "barcode") || "—"}</p>}
-                    {actionError && <Alert variant="danger">{actionError}</Alert>}
                     {modal?.action?.includes("Reject") && (
                         <Form.Group className="mb-3">
                             <Form.Label>Reason</Form.Label>
@@ -248,7 +271,11 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                         <>
                             <Form.Group className="mb-3">
                                 <Form.Label>{isCollection ? "Collection Date/Time" : "Received Date/Time"}</Form.Label>
-                                <Form.Control type="datetime-local" value={actionDate} onChange={event => setActionDate(event.target.value)} />
+                                <Form.Control
+                                    type="datetime-local"
+                                    value={actionDateTime}
+                                    onChange={event => setActionDateTime(event.target.value)}
+                                />
                             </Form.Group>
                             <Form.Group>
                                 <Form.Label>Remarks</Form.Label>
@@ -258,8 +285,14 @@ const SampleWorkflow = ({ config, items, loading, error }) => {
                     )}
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="outline-secondary" onClick={() => setModal(null)}>Cancel</Button>
-                    <Button variant="primary" onClick={persistAction} disabled={savingAction}>{modal?.action?.includes("Reject") ? "Reject" : "Save"}</Button>
+                    <Button variant="outline-secondary" onClick={closeModal}>Cancel</Button>
+                    <Button
+                        variant="primary"
+                        disabled={saving || (!modal?.item && !selectedIds.some(id => visibleItems.some(item => item.id === id)))}
+                        onClick={saveAction}
+                    >
+                        {saving ? "Saving..." : modal?.action?.includes("Reject") ? "Reject" : "Save"}
+                    </Button>
                 </Modal.Footer>
             </Modal>
         </>
@@ -272,6 +305,7 @@ export const LISWorkflowPage = () => {
     const config = workflowPages[location.pathname];
     const dataSet = useSelector(state => state.api[config.module]);
     const invoices = useSelector(state => state.api.saleInvoice);
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
     const [search, setSearch] = useState("");
     const reconciling = useRef(false);
 
@@ -286,7 +320,10 @@ export const LISWorkflowPage = () => {
                 options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
             }));
         }
-    }, [config.module, config.sampleWorkflow, dispatch]);
+        if (config.queue === "technician-approval") {
+            dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS }));
+        }
+    }, [config.module, config.queue, config.sampleWorkflow, dispatch]);
 
     useEffect(() => {
         if (config.sampleWorkflow !== "collection" || reconciling.current) {
@@ -311,7 +348,11 @@ export const LISWorkflowPage = () => {
     }, [config.sampleWorkflow, dataSet, dispatch, invoices]);
 
     const rows = useMemo(() => {
-        const items = (dataSet?.items || []).filter(item => matchesQueue(item, config.queue));
+        const items = (dataSet?.items || [])
+            .filter(item => matchesQueue(item, config.queue))
+            .map(item => config.queue === "technician-approval"
+                ? enrichTechnicianApprovalResult(item, samples)
+                : item);
         const term = search.trim().toLowerCase();
         if (!term) {
             return items;
@@ -319,7 +360,7 @@ export const LISWorkflowPage = () => {
         return items.filter(item => config.fields.some(([field]) =>
             String(getItemLabel(item, field)).toLowerCase().includes(term)
         ));
-    }, [config.fields, config.queue, dataSet?.items, search]);
+    }, [config.fields, config.queue, dataSet?.items, samples, search]);
     const detailPath = config.detailPath || `/${config.module}s`;
 
     if (config.sampleWorkflow) {
@@ -393,10 +434,6 @@ export const LISWorkflowPage = () => {
                             }
                         </tbody>
                     </Table>
-                    <Alert variant="info" className="mb-0">
-                        This worklist is read-only in the current UI port. Collection, receiving, review, and authorization
-                        actions require the Angular application's workflow services and are not connected here.
-                    </Alert>
                 </div>
             </div>
         </>
@@ -407,6 +444,7 @@ export const LISResultDetailPage = () => {
     const location = useLocation();
     const { id } = useParams();
     const dispatch = useDispatch();
+    const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isQuality = location.pathname.startsWith("/quality-controls/");
     const isRejected = location.pathname.startsWith("/rejected-samples/");
     const isApproved = location.pathname.startsWith("/approved-samples/");
@@ -418,8 +456,10 @@ export const LISResultDetailPage = () => {
     const detailsData = useSelector(state => state.api[isQuality ? "controlResultDetail" : "testResultDetail"]);
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const controlDetails = useSelector(state => state.api.controlResultDetail?.items || EMPTY_ITEMS);
-    const [note, setNote] = useState("");
     const result = dataSet?.items?.find(item => item.id === id);
 
     useEffect(() => {
@@ -427,21 +467,171 @@ export const LISResultDetailPage = () => {
         if (!isQuality) {
             dispatch(getData({ module: "patient", options: { recordPerPage: 0 } }));
         }
+        if (isTechnicianApproval) {
+            ["sample", "hisTest", "specimen"].forEach(relatedModule =>
+                dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
+            );
+        }
         if (isQuality) {
             dispatch(getData({ module: "controlResultDetail", options: { recordPerPage: 0 } }));
         } else if (!isRejected) {
             dispatch(getData({ module: "testResultDetail", options: { recordPerPage: 0 } }));
             dispatch(getData({ module: "testRequest", options: { recordPerPage: 0 } }));
         }
-    }, [dispatch, isQuality, isRejected, module]);
+    }, [dispatch, isQuality, isRejected, isTechnicianApproval, module]);
 
     const patient = patients.find(item => item.id === result?.patientId);
     const request = requests.find(item => item.id === result?.testRequestId);
+    const sample = samples.find(item => item.id === result?.sampleId
+        || (result?.sampleNo && item.sampleNo === result.sampleNo));
+    const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
+    const test = tests.find(item => item.id === testId);
+    const specimenName = getSampleSpecimenName(sample, request, test, specimens)
+        || result?.specimenName
+        || result?.specimenCode;
     const resultDetails = isQuality
         ? controlDetails.filter(item => item.controlResultId === id)
         : isRejected
             ? EMPTY_ITEMS
             : (detailsData?.items || EMPTY_ITEMS).filter(item => item.testResultId === id);
+    const [savingAction, setSavingAction] = useState("");
+    const [approvalError, setApprovalError] = useState("");
+    const [approvalMessage, setApprovalMessage] = useState("");
+    const [reviewNote, setReviewNote] = useState("");
+    const approvalSaving = Boolean(savingAction);
+    const canApprove = Boolean(result && !result.reviewedBy && matchesQueue(result, "technician-approval"));
+    const canReject = canApprove && !approvalSaving;
+    const canAuthorize = Boolean(result && matchesQueue(result, "doctor-approval"));
+    const canRejectAsDoctor = canAuthorize && !approvalSaving;
+    const noteField = isDoctorApproval ? "doctorNote" : "technicianNote";
+    const savedReviewNote = result?.[noteField] || "";
+    const reviewer = loggedInUser?.email
+        || loggedInUser?.user
+        || loggedInUser?.name
+        || [loggedInUser?.firstName, loggedInUser?.lastName].filter(Boolean).join(" ");
+    useEffect(() => {
+        setReviewNote(savedReviewNote);
+    }, [id, noteField, savedReviewNote]);
+    const approveResult = async () => {
+        if (!canApprove || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("approve");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildTechnicianApprovalUpdate(reviewer),
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result approved and moved to Doctor Approval.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to approve this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const saveReviewNote = async () => {
+        if ((!isTechnicianApproval && !isDoctorApproval) || !result || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("note");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: { ...result, [noteField]: reviewNote },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage(`${isDoctorApproval ? "Doctor" : "Technician"} note saved.`);
+        } catch (error) {
+            setApprovalError(error.message || `Unable to save the ${isDoctorApproval ? "doctor" : "technician"} note.`);
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const rejectResult = async () => {
+        if (!canReject) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("reject");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildTechnicianApprovalUpdate(reviewer),
+                    status: "Rejected",
+                    technicianNote: reviewNote,
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result rejected and removed from Technician Approval.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to reject this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const authorizeResult = async () => {
+        if (!canAuthorize || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("authorize");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildDoctorAuthorizationUpdate(reviewer),
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result authorized and moved to Approved Samples.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to authorize this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const rejectAsDoctor = async () => {
+        if (!canRejectAsDoctor) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("doctor-reject");
+        try {
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...result,
+                    ...buildDoctorRejectionUpdate(reviewer),
+                    doctorNote: reviewNote,
+                },
+            })).unwrap();
+            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
+            setApprovalMessage("Result rejected and removed from Doctor Approval.");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to reject this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
     const backPath = isQuality
         ? "/quality-controls"
         : isRejected
@@ -481,74 +671,125 @@ export const LISResultDetailPage = () => {
             ) : (
                 <div className="main-card mb-3 card">
                     <div className="card-body">
-                        <h4>{isQuality ? "Control Details" : "Patient Details"}</h4>
-                        <div className="row">
-                            {isQuality ? (
-                                <>
-                                    <DetailValue label="Control Number" value={result.controlNo} />
-                                    <DetailValue label="Equipment Name" value={result.equipmentName || result.equipmentId} />
-                                    <DetailValue label="Control Period" value={result.monthName || result.resultDate} />
-                                </>
-                            ) : (
-                                <>
-                                    <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
-                                    <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
-                                    <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
-                                    <DetailValue label="Age" value={patient?.age || result.age} />
-                                    <DetailValue label="Gender" value={patient?.gender || result.gender} />
-                                    <DetailValue label="Department" value={result.department || request?.department} />
-                                    <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
-                                    <DetailValue label="Specimen" value={result.specimenName || result.specimenCode} />
-                                    <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
-                                    <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
-                                    <DetailValue label="Report Date & Time" value={result.resultDate} />
-                                    <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
-                                    {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
-                                    {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
-                                    {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
-                                </>
-                            )}
-                        </div>
-                        {!isRejected && <hr />}
-                        {!isRejected && <Table responsive bordered>
-                            <thead>
-                                <tr>
-                                    {isQuality
-                                        ? <><th>Parameter</th><th>Result</th><th>Mean</th><th>SD</th><th>CV</th><th>Status</th></>
-                                        : <><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference Range</th><th>Status</th></>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {resultDetails.map((row, index) => (
-                                    <tr key={row.id || index}>
-                                        <td>{row.parameterName || "—"}</td>
-                                        <td>{row.result ?? "—"}</td>
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">{isQuality ? "Control Details" : "Patient Information"}</h4>
+                            <div className="row">
+                                {isQuality ? (
+                                    <>
+                                        <DetailValue label="Control Number" value={result.controlNo} />
+                                        <DetailValue label="Equipment Name" value={result.equipmentName || result.equipmentId} />
+                                        <DetailValue label="Control Period" value={result.monthName || result.resultDate} />
+                                    </>
+                                ) : (
+                                    isTechnicianApproval ? (
+                                        <>
+                                            <DetailValue label="Sample No." value={sample?.sampleNo || result.sampleNo} />
+                                            <DetailValue label="Barcode" value={sample?.barcode || result.barcode} />
+                                            <DetailValue label="Patient ID" value={patient?.hisPatientId || sample?.patientId || result.patientId} />
+                                            <DetailValue label="Patient Name" value={patient?.name || sample?.patientName || result.patientName} />
+                                            <DetailValue label="Age / Gender" value={patient
+                                                ? `${patient.age || "—"} / ${patient.gender || "—"}`
+                                                : sample?.ageGender || result.ageGender} />
+                                            <DetailValue label="Test Name" value={request?.hisTestName || sample?.hisTestName || result.hisTestName || request?.hisTestCode || sample?.lisTestName || result.hisTestCode} />
+                                            <DetailValue label="Specimen" value={specimenName} />
+                                            <DetailValue label="Collection Date" value={sample?.sampleCollectionDate || result.sampleCollectionDate} />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <DetailValue label="MR No." value={patient?.mrNo || result.mrNo} />
+                                            <DetailValue label="Patient ID" value={patient?.hisPatientId || result.patientId} />
+                                            <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
+                                            <DetailValue label="Age" value={patient?.age || result.age} />
+                                            <DetailValue label="Gender" value={patient?.gender || result.gender} />
+                                            <DetailValue label="Department" value={result.department || request?.department} />
+                                            <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
+                                            <DetailValue label="Specimen" value={specimenName} />
+                                            <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
+                                            <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
+                                            <DetailValue label="Report Date & Time" value={result.resultDate} />
+                                            <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
+                                            {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
+                                            {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
+                                            {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
+                                        </>
+                                    )
+                                )}
+                            </div>
+                        </section>
+                        {!isRejected && <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Test Parameters</h4>
+                            <Table responsive bordered>
+                                <thead>
+                                    <tr>
                                         {isQuality
-                                            ? <><td>{row.mean ?? "—"}</td><td>{row.sd ?? "—"}</td><td>{row.cv ?? "—"}</td></>
-                                            : <><td>{row.unit || "—"}</td><td>{row.referenceRange || "—"}</td></>}
-                                        <td>{row.status || "—"}</td>
+                                            ? <><th>Parameter</th><th>Result</th><th>Mean</th><th>SD</th><th>CV</th><th>Status</th></>
+                                            : <><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference Range</th><th>Status</th></>}
                                     </tr>
-                                ))}
-                                {!resultDetails.length &&
-                                    <tr><td colSpan={isQuality ? 6 : 5} className="text-center text-muted">No result detail records found.</td></tr>
-                                }
-                            </tbody>
-                        </Table>}
-                        {!isQuality && (
-                            <Form.Group className="mb-3" controlId="reviewNote">
-                                <Form.Label>Note</Form.Label>
-                                <Form.Control as="textarea" rows={3} value={note} onChange={event => setNote(event.target.value)} />
+                                </thead>
+                                <tbody>
+                                    {resultDetails.map((row, index) => (
+                                        <tr key={row.id || index}>
+                                            <td>{row.parameterName || "—"}</td>
+                                            <td>{row.result ?? "—"}</td>
+                                            {isQuality
+                                                ? <><td>{row.mean ?? "—"}</td><td>{row.sd ?? "—"}</td><td>{row.cv ?? "—"}</td></>
+                                                : <><td>{row.unit || "—"}</td><td>{row.referenceRange || "—"}</td></>}
+                                            <td>{row.status || "—"}</td>
+                                        </tr>
+                                    ))}
+                                    {!resultDetails.length &&
+                                        <tr><td colSpan={isQuality ? 6 : 5} className="text-center text-muted">No result detail records found.</td></tr>
+                                    }
+                                </tbody>
+                            </Table>
+                        </section>}
+                        {(isTechnicianApproval || isDoctorApproval) && (
+                            <Form.Group className="mb-3">
+                                <Form.Label htmlFor="review-note">{isDoctorApproval ? "Doctor Note" : "Technician Note"}</Form.Label>
+                                <Form.Control
+                                    id="review-note"
+                                    as="textarea"
+                                    rows={3}
+                                    value={reviewNote}
+                                    onChange={event => setReviewNote(event.target.value)}
+                                />
                             </Form.Group>
                         )}
                         <div className="d-flex gap-2">
                             <Button as={Link} to={backPath} variant="outline-secondary">Back to List</Button>
-                            {!isQuality && !isRejected && !isApproved && <Button disabled>Save Note</Button>}
-                            {isTechnicianApproval && <><Button variant="success" disabled>Approve</Button><Button variant="danger" disabled>Reject</Button></>}
-                            {isDoctorApproval && <><Button variant="success" disabled>Authorize</Button><Button variant="danger" disabled>Reject</Button></>}
+                            {!isQuality && !isRejected && !isApproved && !isTechnicianApproval && !isDoctorApproval && <Button disabled>Save Note</Button>}
+                            {isTechnicianApproval && <>
+                                <Button variant="primary" disabled={!result || approvalSaving} onClick={saveReviewNote}>
+                                    {savingAction === "note" ? "Saving..." : "Save Note"}
+                                </Button>
+                                <Button variant="success" disabled={!canApprove || approvalSaving} onClick={approveResult}>
+                                    {savingAction === "approve" ? "Approving..." : "Approve"}
+                                </Button>
+                                <Button variant="danger" disabled={!canReject} onClick={rejectResult}>
+                                    {savingAction === "reject" ? "Rejecting..." : "Reject"}
+                                </Button>
+                            </>}
+                            {isDoctorApproval && <>
+                                <Button variant="primary" disabled={!result || approvalSaving} onClick={saveReviewNote}>
+                                    {savingAction === "note" ? "Saving..." : "Save Note"}
+                                </Button>
+                                <Button variant="success" disabled={!canAuthorize || approvalSaving} onClick={authorizeResult}>
+                                    {savingAction === "authorize" ? "Authorizing..." : "Authorize"}
+                                </Button>
+                                <Button variant="danger" disabled={!canRejectAsDoctor} onClick={rejectAsDoctor}>
+                                    {savingAction === "doctor-reject" ? "Rejecting..." : "Reject"}
+                                </Button>
+                            </>}
                             {isRejected && <Button variant="primary" disabled>Re-Run Sample</Button>}
                         </div>
+                        {approvalError && <Alert variant="danger" className="mt-3 mb-0">{approvalError}</Alert>}
+                        {approvalMessage && <Alert variant="success" className="mt-3 mb-0">{approvalMessage}</Alert>}
                         <Alert variant="info" className="mt-3 mb-0">
-                            Result review and authorization controls are presentational only and do not change Firestore records.
+                            {isTechnicianApproval
+                                ? "Approving sends the result to Doctor Approval. Rejecting removes it from the Technician Approval queue."
+                                : isDoctorApproval
+                                    ? "Authorizing moves the result to Approved Samples. Rejecting removes it from Doctor Approval."
+                                    : "Result review and authorization controls are presentational only and do not change Firestore records."}
                         </Alert>
                     </div>
                 </div>
@@ -565,8 +806,9 @@ const DetailValue = ({ label, value }) => (
 );
 
 const formatValue = value => {
-    if (value && typeof value === "object" && typeof value.toDate === "function") {
-        return value.toDate().toLocaleString();
+    const formattedValue = formatDateValue(value);
+    if (formattedValue !== value) {
+        return formattedValue;
     }
     if (value && typeof value === "object") {
         return value.name || value.text || value.id || "";
@@ -859,6 +1101,236 @@ export const LISCommissionPage = () => {
             <Alert variant="info">
                 Preview, confirmation, and payout memo generation are not connected in this UI-only port.
             </Alert>
+        </>
+    );
+};
+
+export const LabResultEntryPage = () => {
+    const { id } = useParams();
+    const dispatch = useDispatch();
+    const navigate = useNavigate();
+    const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
+    const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
+    const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
+    const mappings = useSelector(state => state.api.testParameter?.items || EMPTY_ITEMS);
+    const parameters = useSelector(state => state.api.hisParameter?.items || EMPTY_ITEMS);
+    const units = useSelector(state => state.api.unit?.items || EMPTY_ITEMS);
+    const methods = useSelector(state => state.api.method?.items || EMPTY_ITEMS);
+    const parameterRanges = useSelector(state => state.api.parameterRange?.items || EMPTY_ITEMS);
+    const existingResults = useSelector(state => state.api.testResult?.items || EMPTY_ITEMS);
+    const resultDetails = useSelector(state => state.api.testResultDetail?.items || EMPTY_ITEMS);
+    const [values, setValues] = useState({});
+    const [createdResultId, setCreatedResultId] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const [saveMessage, setSaveMessage] = useState("");
+
+    useEffect(() => {
+        ["sample", "patient", "testRequest", "hisTest", "specimen", "testParameter", "hisParameter", "unit", "method", "parameterRange", "testResult", "testResultDetail"]
+            .forEach(module => dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })));
+    }, [dispatch]);
+
+    useEffect(() => {
+        setValues({});
+        setCreatedResultId("");
+        setSaveError("");
+        setSaveMessage("");
+    }, [id]);
+
+    const sample = samples.find(item => item.id === id);
+    const patient = patients.find(item => item.id === sample?.patientId);
+    const request = requests.find(item => item.id === (sample?.testRequestId || sample?.requestId));
+    const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
+    const test = tests.find(item => item.id === testId);
+    const specimenName = getSampleSpecimenName(sample, request, test, specimens);
+    const testMappings = useMemo(() => mappings
+        .filter(item => item.isActive !== false && item.isActive !== "No")
+        .filter(item => !testId || !item.testId || item.testId === testId)
+        .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0)), [mappings, testId]);
+
+    const existingResult = existingResults.find(item =>
+        item.sampleId === id
+        || (sample?.sampleNo && item.sampleNo === sample.sampleNo)
+        || ((sample?.testRequestId || sample?.requestId) && item.testRequestId === (sample.testRequestId || sample.requestId))
+    );
+
+    useEffect(() => {
+        if (!resultDetails.length && !testMappings.length) return;
+        setValues(current => {
+            const next = { ...current };
+            testMappings.forEach((mapping, index) => {
+                const parameter = parameters.find(item => item.id === mapping.parameterId);
+                const detail = resultDetails.find(item =>
+                    item.testResultId === existingResult?.id
+                    && (item.parameterCode === parameter?.hisParamCode || item.parameterName === parameter?.hisParamDescription)
+                );
+                const key = mapping.parameterId || mapping.id || String(index);
+                if (next[key] === undefined) next[key] = detail?.result ?? "";
+            });
+            return next;
+        });
+    }, [existingResult?.id, parameters, resultDetails, testMappings]);
+
+    const saveResults = async event => {
+        event.preventDefault();
+        setSaving(true);
+        setSaveError("");
+        setSaveMessage("");
+        try {
+            if (!sample) {
+                throw new Error("The sample is not loaded yet. Please try again.");
+            }
+            if (!testMappings.length) {
+                throw new Error("No test parameters are mapped for this test.");
+            }
+            const patientId = sample.patientId || patient?.id;
+            if (!patientId) {
+                throw new Error("This sample is missing its patient.");
+            }
+
+            const testRequestId = request?.id || sample.testRequestId || sample.requestId;
+            const resultData = Object.fromEntries(Object.entries({
+                sampleId: id,
+                sampleNo: sample.sampleNo,
+                barcode: sample.barcode,
+                patientId,
+                patientName: patient?.name || sample.patientName,
+                ageGender: patient
+                    ? `${patient.age || "—"} / ${patient.gender || "—"}`
+                    : sample.ageGender,
+                testRequestId,
+                hisTestCode: request?.hisTestCode || sample.hisTestCode,
+                hisTestName: request?.hisTestName || sample.hisTestName || sample.lisTestName,
+                testName: sample.testName || request?.hisTestName || sample.hisTestName || sample.lisTestName,
+                lisTestCode: sample.lisTestCode,
+                specimenCode: sample.specimenCode || request?.specimenCode,
+                specimenName: specimenName || sample.specimenName || request?.specimenName,
+                resultDate: new Date().toISOString(),
+                sampleCollectionDate: sample.sampleCollectionDate,
+                sampleReceivedDate: sample.sampleReceivedDate,
+            }).filter(([, value]) => value !== undefined && value !== null && value !== ""));
+
+            let testResultId = existingResult?.id || createdResultId;
+            if (!testResultId) {
+                const result = await dispatch(addData({
+                    module: "testResult",
+                    data: { ...resultData, status: "Draft" },
+                })).unwrap();
+                testResultId = result.data;
+                if (!testResultId) {
+                    throw new Error("The test result record was not created.");
+                }
+                setCreatedResultId(testResultId);
+            }
+
+            const detailsResponse = await dispatch(getData({
+                module: "testResultDetail",
+                options: ALL_RECORDS_OPTIONS,
+            })).unwrap();
+            const currentDetails = detailsResponse.data.items;
+            await Promise.all(testMappings.map(async (mapping, index) => {
+                const parameter = parameters.find(item => item.id === mapping.parameterId);
+                const key = mapping.parameterId || mapping.id || String(index);
+                const range = getParameterRange(parameter, parameterRanges, patient || sample);
+                const { status } = getResultFlag(values[key], range);
+                const payload = {
+                    testResultId,
+                    parameterCode: parameter?.hisParamCode || "",
+                    parameterName: parameter?.hisParamDescription || parameter?.name || "",
+                    result: values[key] ?? "",
+                    unit: units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "",
+                    referenceRange: getReferenceRangeLabel(range),
+                    status,
+                };
+                const detail = currentDetails.find(item => item.testResultId === testResultId
+                    && (item.parameterCode === payload.parameterCode || item.parameterName === payload.parameterName));
+                if (detail?.id) {
+                    await dispatch(editData({ module: "testResultDetail", data: { ...detail, ...payload } })).unwrap();
+                } else {
+                    await dispatch(addData({ module: "testResultDetail", data: payload })).unwrap();
+                }
+            }));
+
+            await dispatch(editData({
+                module: "testResult",
+                data: {
+                    ...(existingResult || {}),
+                    ...resultData,
+                    id: testResultId,
+                    status: "ReportGenerated",
+                    reviewedBy: "",
+                    reviewDate: "",
+                    authorizedBy: "",
+                    authorizationDate: "",
+                },
+            })).unwrap();
+            await dispatch(editData({
+                module: "sample",
+                data: { ...sample, status: "ReportGenerated" },
+            })).unwrap();
+
+            await Promise.all(["testResult", "testResultDetail"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            await dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS })).unwrap();
+            navigate(`/technicianapprovals/${testResultId}`);
+        } catch (error) {
+            setSaveError(error.message || "Unable to save results.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <>
+            <div className="app-page-title"><div className="page-title-heading">Lab Result Entry</div></div>
+            <div className="main-card mb-3 card">
+                <div className="card-body">
+                    <Form onSubmit={saveResults}>
+                        {saveError && <Alert variant="danger">{saveError}</Alert>}
+                        {saveMessage && <Alert variant="success">{saveMessage}</Alert>}
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Patient Information</h4>
+                            <div className="row">
+                                <DetailValue label="Sample No." value={sample?.sampleNo} />
+                                <DetailValue label="Barcode" value={sample?.barcode} />
+                                <DetailValue label="Patient ID" value={patient?.hisPatientId || sample?.patientId} />
+                                <DetailValue label="Patient Name" value={patient?.name || sample?.patientName} />
+                                <DetailValue label="Age / Gender" value={patient ? `${patient.age || "—"} / ${patient.gender || "—"}` : sample?.ageGender} />
+                                <DetailValue label="Test Name" value={request?.hisTestName || sample?.hisTestName || request?.hisTestCode || sample?.lisTestName} />
+                                <DetailValue label="Specimen" value={specimenName} />
+                                <DetailValue label="Collection Date" value={sample?.sampleCollectionDate} />
+                            </div>
+                        </section>
+                        <section className="border rounded p-3 mb-4">
+                            <h4 className="mb-3">Test Parameters</h4>
+                            <Table responsive bordered>
+                                <thead><tr><th>Parameter Code</th><th>Parameter Name</th><th>Result Value</th><th>Unit</th><th>Reference Range</th><th>Flag</th><th>Method</th></tr></thead>
+                                <tbody>
+                                    {testMappings.map((mapping, index) => {
+                                        const parameter = parameters.find(item => item.id === mapping.parameterId);
+                                        const key = mapping.parameterId || mapping.id || String(index);
+                                        const range = getParameterRange(parameter, parameterRanges, patient || sample);
+                                        const { flag } = getResultFlag(values[key], range);
+                                        return (
+                                            <tr key={key}><td>{parameter?.hisParamCode || "—"}</td><td>{parameter?.hisParamDescription || parameter?.name || "—"}</td>
+                                                <td><Form.Control aria-label={`Result for ${parameter?.hisParamDescription || parameter?.hisParamCode || "parameter"}`} value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} /></td>
+                                                <td>{units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "—"}</td>
+                                                <td>{getReferenceRangeLabel(range) || "—"}</td><td>{flag}</td>
+                                                <td>{methods.find(item => item.id === parameter?.methodId)?.name || parameter?.method || "—"}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {!testMappings.length && <tr><td colSpan="7" className="text-center text-muted">No test parameters are mapped for this test.</td></tr>}
+                                </tbody>
+                            </Table>
+                        </section>
+                        <div className="d-flex gap-2 mt-3"><Button type="submit" variant="primary" disabled={saving}>{saving ? "Saving..." : "Save Results"}</Button><Button as={Link} to="/samples" variant="outline-secondary">Cancel</Button></div>
+                    </Form>
+                </div>
+            </div>
         </>
     );
 };

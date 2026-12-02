@@ -1,3 +1,4 @@
+import { Navigate } from "react-router-dom";
 import IUIList from "../../common/IUIList";
 import IUIPage from "../../common/IUIPage";
 import SaleInvoiceAddPage from "../LISSaleInvoiceAddPage";
@@ -20,8 +21,12 @@ const createListSchema = (definition) => ({
     pageSize: 10,
     searching: true,
     searchMode: "contains",
+    filters: definition.filters,
     editing: true,
-    adding: true,
+    adding: definition.adding !== false,
+    actionColumn: definition.module === "sample"
+        ? { label: "Results", text: "Result Entry", path: "/lab-result-entry" }
+        : null,
     fields: definition.listFields.map((fieldName, index) => {
         const field = definition.fields.find(item => item.field === fieldName);
         return {
@@ -86,8 +91,15 @@ export const LISModuleRoutes = lisModuleDefinitions
     return paths.flatMap(path => [
         { path, element: <LISModuleList module={module} /> },
         { path: `${path}/:id`, element: viewPage },
-        { path: `${path}/add`, element: addPage },
-        { path: `${path}/create`, element: addPage },
+        ...(definition.adding === false
+            ? [
+                { path: `${path}/add`, element: <Navigate to={path} replace /> },
+                { path: `${path}/create`, element: <Navigate to={path} replace /> },
+            ]
+            : [
+                { path: `${path}/add`, element: addPage },
+                { path: `${path}/create`, element: addPage },
+            ]),
         { path: `${path}/:id/edit`, element: editPage },
         { path: `${path}/edit/:id`, element: editPage },
     ]);

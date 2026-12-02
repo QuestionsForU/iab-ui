@@ -43,6 +43,15 @@ const filterBySearch = (items, search, fields = [], relatedByModule = {}) => {
     }));
 };
 
+const filterByExactFields = (items, filters = []) => (items || []).filter(item =>
+    filters.every(({ field, value }) => normalize(item?.[field]) === normalize(value))
+);
+
+const getSampleSpecimenId = (sample, tests = []) =>
+    sample?.specimenId
+    || tests.find(test => String(test.id) === String(sample?.testId))?.specimenId
+    || "";
+
 const sortRecords = (items, column, direction) => {
     const factor = direction === "asc" ? 1 : -1;
     const field = column || "dateCreated";
@@ -51,4 +60,4 @@ const sortRecords = (items, column, direction) => {
     );
 };
 
-export { filterBySearch, sortRecords };
+export { filterByExactFields, filterBySearch, getSampleSpecimenId, sortRecords };

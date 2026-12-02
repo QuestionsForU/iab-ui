@@ -13,6 +13,8 @@ import IUIRichText from './IUIRichText';
 import IUISignatureUpload from './IUISignatureUpload';
 import ProfileTestsField from './ProfileTestsField';
 import { isFieldVisible } from '../formValidation';
+import { formatDate, formatDateTime } from '../dateFormatting';
+import { calculateAgeFromDateOfBirth, calculateDateOfBirthFromAge } from '../../app/patientAge';
 
 const FieldRow = ({ inline, alignTop, wide, labelAlign, htmlFor, text, required, children }) => {
     if (inline) {
@@ -98,6 +100,15 @@ const IUIPageElement = (props) => {
                 privileges: normalizePrivileges(mergedPrivileges)
             };
         }
+        if (props.id === 'patient') {
+            if (e.target?.id === 'dateOfBirth') {
+                const age = calculateAgeFromDateOfBirth(e.target.value);
+                newData = { ...newData, age };
+            } else if (e.target?.id === 'age') {
+                const dateOfBirth = calculateDateOfBirthFromAge(e.target.value);
+                newData = { ...newData, dateOfBirth };
+            }
+        }
         setData(newData);
         const event = { target: { id: props.id, value: newData }, preventDefault: function () { } }
         if (props.onChange) {
@@ -116,7 +127,7 @@ const IUIPageElement = (props) => {
 
     return (
         <>
-            <Row>
+            <Row className={props.id === 'parameterRange' ? 'parameter-range-form' : undefined}>
                 {schema?.map((fld, f) => isFieldVisible(fld, data) && (
                     <Col md={fld.width || 12} key={f}>
                         {fld.type === 'link' &&
@@ -324,14 +335,46 @@ const IUIPageElement = (props) => {
                         }
                         {(fld.type === 'date' || fld.type === 'datetime') &&
                             <FieldRow labelAlign={fld.labelAlign} htmlFor={fld.field} text={fld.text} required={fld.required}>
-                                <Form.Control type={fld.type === 'datetime' ? 'datetime-local' : 'date'}
-                                    name={fld.field}
-                                    id={fld.field}
-                                    className={dirty ? (errors[fld.field] ? "is-invalid" : "is-valid") : ""}
-                                    placeholder={fld.placeholder}
-                                    value={data[fld.field]?.substring(0, fld.type === 'datetime' ? 16 : 10) || ""}
-                                    disabled={props.readonly || fld.readonly || false}
-                                    onChange={handleChange} />
+                                {props.readonly || fld.readonly
+                                    ? fld.fieldIcon ? (
+                                        <InputGroup>
+                                            <InputGroup.Text id={`${fld.field}_input_icon`}>
+                                                <i className={`fa-solid fa-${fld.fieldIcon}`}></i>
+                                            </InputGroup.Text>
+                                            <Form.Control
+                                                type="text"
+                                                name={fld.field}
+                                                id={fld.field}
+                                                value={fld.type === 'datetime' ? (formatDateTime(data[fld.field]) || "") : (formatDate(data[fld.field]) || "")}
+                                                readOnly
+                                            />
+                                        </InputGroup>
+                                    ) : (
+                                        <div>{fld.type === 'datetime' ? formatDateTime(data[fld.field]) : formatDate(data[fld.field])}</div>
+                                    )
+                                    : fld.fieldIcon ? (
+                                        <InputGroup>
+                                            <InputGroup.Text id={`${fld.field}_input_icon`}>
+                                                <i className={`fa-solid fa-${fld.fieldIcon}`}></i>
+                                            </InputGroup.Text>
+                                            <Form.Control type={fld.type === 'datetime' ? 'datetime-local' : 'date'}
+                                                name={fld.field}
+                                                id={fld.field}
+                                                className={dirty ? (errors[fld.field] ? "is-invalid" : "is-valid") : ""}
+                                                placeholder={fld.placeholder}
+                                                value={data[fld.field]?.substring(0, fld.type === 'datetime' ? 16 : 10) || ""}
+                                                onChange={handleChange} />
+                                        </InputGroup>
+                                    ) : (
+                                        <Form.Control type={fld.type === 'datetime' ? 'datetime-local' : 'date'}
+                                            name={fld.field}
+                                            id={fld.field}
+                                            className={dirty ? (errors[fld.field] ? "is-invalid" : "is-valid") : ""}
+                                            placeholder={fld.placeholder}
+                                            value={data[fld.field]?.substring(0, fld.type === 'datetime' ? 16 : 10) || ""}
+                                            onChange={handleChange} />
+                                    )
+                                }
                             </FieldRow>
                         }
                         {fld.type === 'picture-upload' &&

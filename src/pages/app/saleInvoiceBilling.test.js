@@ -129,7 +129,7 @@ describe("sale invoice discounts", () => {
 });
 
 describe("sale invoice rate enforcement and sample collection", () => {
-    const tests = [{ id: "t1", hisTestCodeDescription: "CBC", isActive: "Yes" }];
+    const tests = [{ id: "t1", hisTestCodeDescription: "CBC", specimenId: "sp1", isActive: "Yes" }];
     const rates = [
         { testId: "t1", rate: 350, rateType: "Standard", isActive: "Yes", effectiveFrom: "2026-01-01", effectiveTo: "2026-12-31" },
     ];
@@ -154,6 +154,7 @@ describe("sale invoice rate enforcement and sample collection", () => {
         }, { tests, rates });
         expect(priced.ok).toBe(true);
         expect(priced.invoice.lines[0].rate).toBe(350);
+        expect(priced.invoice.lines[0].specimenId).toBe("sp1");
         expect(priced.invoice.netAmount).toBe(700);
     });
 
@@ -180,7 +181,7 @@ describe("sale invoice rate enforcement and sample collection", () => {
             patientId: "p1",
             patientName: "Ada",
             lines: [
-                { testId: "t1", testName: "CBC", departmentName: "Hematology" },
+                { testId: "t1", testName: "CBC", specimenId: "sp1", departmentName: "Hematology" },
                 { testId: "t2", testName: "Lipid", departmentName: "Biochemistry" },
             ],
         };
@@ -191,6 +192,7 @@ describe("sale invoice rate enforcement and sample collection", () => {
             invoiceNo: "INV-20261121-0001",
             patientName: "Ada",
             testName: "CBC",
+            specimenId: "sp1",
             collectionStatus: "Pending",
             lineKey: "t1",
         });

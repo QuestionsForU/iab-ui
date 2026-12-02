@@ -18,7 +18,7 @@ import { PatientList, PatientView, PatientEdit, PatientAdd } from "../pages/app/
 import { EmployeeList, EmployeeView, EmployeeEdit, EmployeeAdd } from "../pages/app/schema/Employees";
 import { ParameterRangeList, ParameterRangeView, ParameterRangeEdit, ParameterRangeAdd } from "../pages/app/schema/ParameterRanges";
 import { LISModuleForm, LISModuleRoutes } from "../pages/app/schema/LISModules";
-import { LISWorkflowRoutes } from "../pages/app/LISWorkflowPages";
+import { LabResultEntryPage, LISWorkflowRoutes } from "../pages/app/LISWorkflowPages";
 import { LISSetupRoutes } from "../pages/app/LISSetupPages";
 import { LISReportingRoutes } from "../pages/app/LISReportingPages";
 import { ListDailyPrice, ViewDailyPrice, EditDailyPrice, AddDailyPrice } from "../pages/app/schema/DailyPrices";
@@ -281,11 +281,11 @@ const Routes = () => {
                 ...LISReportingRoutes,
                 {
                     path: "/lab-result-entry",
-                    element: <Navigate to="/samples" replace />
+                    element: <LabResultEntryPage />
                 },
                 {
                     path: "/lab-result-entry/:id",
-                    element: <LISModuleForm module="testResult" page="edit" />
+                    element: <LabResultEntryPage />
                 },
                 {
                     path: "/analyzer-parameter-mappings",

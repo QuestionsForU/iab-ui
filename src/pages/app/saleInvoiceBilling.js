@@ -165,10 +165,12 @@ const prepareSaleInvoice = (invoice, context = {}, { repriceTests = true } = {})
         }
 
         if (!repriceTests) {
+            const test = (context.tests || []).find(item => String(item.id) === String(line.testId));
             return {
                 ...line,
                 itemType: line.itemType || "test",
                 rate: Number(line.rate) || 0,
+                specimenId: line.specimenId || test?.specimenId || "",
             };
         }
         const test = (context.tests || []).find(item => String(item.id) === String(line.testId));
@@ -188,6 +190,7 @@ const prepareSaleInvoice = (invoice, context = {}, { repriceTests = true } = {})
             ...line,
             itemType: "test",
             testName: line.testName || test.hisTestCodeDescription || test.name || "",
+            specimenId: line.specimenId || test.specimenId || "",
             rate: applicable,
         };
     });
@@ -230,6 +233,7 @@ const collectionSamplesForInvoice = (invoice) => {
             patientNo: invoice.patientNo || "",
             testId: line.testId || "",
             testProfileId: line.testProfileId || "",
+            specimenId: line.specimenId || "",
             testName: line.testName || "",
             hisTestName: line.testName || "",
             hisTestCode: line.testCode || line.hisTestCode || "",

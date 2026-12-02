@@ -1,4 +1,5 @@
 import validateFormFields from './formValidation';
+import { lisModuleDefinitions } from '../app/schema/lisModuleDefinitions';
 
 describe('validateFormFields', () => {
     it('returns required-field errors for missing values', () => {
@@ -48,5 +49,19 @@ describe('validateFormFields', () => {
             { field: 'email', type: 'email' },
             { field: 'phone', type: 'phone' },
         ])).toEqual({});
+    });
+
+    it('uses a specimen dropdown for his test specimen name', () => {
+        const hisTestModule = lisModuleDefinitions.find((module) => module.module === 'hisTest');
+        const specimenField = hisTestModule.fields.find((field) => field.field === 'hisSpecimenName');
+
+        expect(specimenField).toMatchObject({
+            type: 'lookup',
+            schema: {
+                module: 'specimen',
+                displayField: 'specimenName',
+                valueField: 'specimenName',
+            },
+        });
     });
 });

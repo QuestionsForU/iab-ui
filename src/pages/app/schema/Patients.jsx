@@ -82,28 +82,31 @@ const patientEditFields = [
     },
 ];
 
+export const patientListSchema = {
+    module: "patient",
+    routePath: "/patient-master",
+    title: "Patient Master",
+    paging: true,
+    pageSize: 10,
+    searching: true,
+    searchMode: "contains",
+    editing: true,
+    adding: true,
+    fields: [
+        { text: "Patient No", field: "patientNo", type: "link", sorting: true, searching: true },
+        { text: "Patient Name", field: "name", type: "text", sorting: true, searching: true },
+        { text: "Salutation", field: "salutation", type: "text", sorting: false, searching: true },
+        { text: "MR No", field: "mrNo", type: "text", sorting: false, searching: true },
+        { text: "Visit ID", field: "visitId", type: "text", sorting: false, searching: true },
+        { text: "Phone", field: "phoneNumber", type: "text", sorting: false, searching: true },
+        { text: "Gender", field: "gender", type: "text", sorting: false, searching: true },
+        { text: "Age", field: "age", type: "number", sorting: false, searching: true },
+        { text: "Active", field: "active", type: "text", sorting: false, searching: false },
+    ],
+};
+
 export const PatientList = () => {
-    const schema = {
-        module: "patient",
-        routePath: "/patient-master",
-        title: "Patient Master",
-        paging: true,
-        pageSize: 10,
-        searching: true,
-        editing: true,
-        adding: true,
-        fields: [
-            { text: "Patient No", field: "patientNo", type: "link", sorting: true, searching: true },
-            { text: "Patient Name", field: "name", type: "text", sorting: true, searching: true },
-            { text: "Salutation", field: "salutation", type: "text", sorting: false, searching: false },
-            { text: "MR No", field: "mrNo", type: "text", sorting: false, searching: false },
-            { text: "Visit ID", field: "visitId", type: "text", sorting: false, searching: false },
-            { text: "Phone", field: "phoneNumber", type: "text", sorting: false, searching: false },
-            { text: "Gender", field: "gender", type: "text", sorting: false, searching: false },
-            { text: "Age", field: "age", type: "number", sorting: false, searching: false },
-            { text: "Active", field: "active", type: "text", sorting: false, searching: false },
-        ],
-    };
+    const schema = patientListSchema;
 
     return <IUIList schema={schema} />;
 };

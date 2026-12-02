@@ -53,4 +53,16 @@ describe("IUIPageElement", () => {
 
         expect(screen.getByLabelText("Doctor Designation")).toBeTruthy();
     });
+
+    it("formats read-only date-time fields as day/month/year and 12-hour time", () => {
+        render(
+            <IUIPageElement
+                schema={[{ field: "resultDate", text: "Result Date", type: "datetime" }]}
+                value={{ resultDate: "2026-11-28T16:05" }}
+                readonly
+            />
+        );
+
+        expect(screen.getByText("28/11/2026 04:05 PM")).toBeTruthy();
+    });
 });

@@ -9,6 +9,8 @@ import { Button, Col, Row } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import IUIModuleMessage from './shared/IUIModuleMessage';
 import IUILookUp from '../common/shared/IUILookUp'
+import { getSampleSpecimenId } from "./listSearch";
+import { formatDate, formatDateTime, formatDateValue } from "./dateFormatting";
 
 const searchFieldsFor = (schema) => (schema?.fields || [])
     .filter(field => field.searching)
@@ -22,18 +24,12 @@ const searchFieldsFor = (schema) => (schema?.fields || [])
         } : undefined,
     }));
 
-const displayValue = (value) => {
-    if (value === undefined || value === null || value === "") {
-        return "—";
-    }
-    return value;
-};
-
 const IUIList = (props) => {
     const schema = props.schema;
     const module = schema.module;
     const modulePath = schema.routePath || `/${module}s`;
     const dataSet = useSelector((state) => state.api[module])
+    const tests = useSelector((state) => state.api.hisTest?.items || []);
     const defaultPageLength = schema.pageSize ?? 10;
     const dataSetRef = useRef(dataSet);
     dataSetRef.current = dataSet;
@@ -46,9 +42,22 @@ const IUIList = (props) => {
     useEffect(() => {
         const options = dataSetRef.current?.options;
         const persistedPageSize = options?.recordPerPage ?? defaultPageLength;
-        const pageOptions = { ...options, recordPerPage: persistedPageSize }
+        const pageOptions = {
+            ...options,
+            recordPerPage: persistedPageSize,
+            ...(schema.filters ? { filters: schema.filters } : {}),
+        };
         dispatch(getData({ module: module, options: pageOptions }));
-    }, [defaultPageLength, dispatch, module]);
+    }, [defaultPageLength, dispatch, module, schema.filters]);
+
+    useEffect(() => {
+        if (module === "sample") {
+            dispatch(getData({
+                module: "hisTest",
+                options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            }));
+        }
+    }, [dispatch, module]);
 
     useEffect(() => {
         const modulePrivileges = loggedInUser?.privileges?.filter(p => p.module === module)?.map(p => p.name);
@@ -142,6 +151,24 @@ const IUIList = (props) => {
         }
     };
 
+    const formatListValue = (fld, item) => {
+        if (module === "saleInvoice" && fld.field === "netAmount") {
+            const amount = Number(item.netAmount);
+            return Number.isFinite(amount) ? `₹${amount.toFixed(2)}` : "—";
+        }
+        if (module === "saleInvoice" && fld.field === "invoiceStatus") {
+            return ["Draft", "Confirmed", "Cancelled"][Number(item.invoiceStatus)]
+                || item.invoiceStatus
+                || "—";
+        }
+        if (module === "saleInvoice" && fld.field === "paymentStatus") {
+            return ["Unpaid", "Partially Paid", "Paid"][Number(item.paymentStatus)]
+                || item.paymentStatus
+                || "—";
+        }
+        return formatDateValue(item[fld.field]);
+    };
+
     return (
         <>
             <div className="app-page-title">
@@ -224,6 +251,7 @@ const IUIList = (props) => {
                                                                     </button>}
                                                             </th>
                                                         ))}
+                                                        {schema?.actionColumn && <th>{schema.actionColumn.label}</th>}
                                                         {module === "reportTemplateConfiguration" && <th>Designer</th>}
                                                     </tr>
                                                 </thead>
@@ -251,16 +279,17 @@ const IUIList = (props) => {
                                                                                 <Link to={`${item.id}`}>
                                                                                     {fld.schema
                                                                                         ? <IUILookUp value={item[fld.field]} schema={fld.schema} readonly={true} textonly={true} />
-                                                                                        : item[fld.field]}
+                                                                                        : formatDateValue(item[fld.field])}
                                                                                 </Link>
                                                                             }
-                                                                            {(!fld.type || fld.type === 'text') && item[fld.field]}
-                                                                            {fld.type === 'number' && displayValue(item[fld.field])}
-                                                                            {fld.type === 'date' && item[fld.field]?.substring(0, 10)}
-                                                                            {fld.type === 'datetime' && item[fld.field]?.substring(0, 16)?.replace('T', ' ')}
+                                                                            {(!fld.type || fld.type === 'text' || fld.type === 'number') && formatListValue(fld, item)}
+                                                                            {fld.type === 'date' && formatDate(item[fld.field])}
+                                                                            {fld.type === 'datetime' && formatDateTime(item[fld.field])}
                                                                             {(fld.type === 'lookup') &&
                                                                                 <IUILookUp
-                                                                                    value={item[fld.field]}
+                                                                                    value={module === "sample" && fld.field === "specimenId"
+                                                                                        ? getSampleSpecimenId(item, tests)
+                                                                                        : item[fld.field]}
                                                                                     schema={fld.schema}
                                                                                     readonly={true}
                                                                                     textonly={true}
@@ -268,6 +297,13 @@ const IUIList = (props) => {
                                                                             }
                                                                         </td>
                                                                     ))}
+                                                                    {schema?.actionColumn &&
+                                                                        <td>
+                                                                            <Link to={`${schema.actionColumn.path}/${item.id}`}>
+                                                                                {schema.actionColumn.text}
+                                                                            </Link>
+                                                                        </td>
+                                                                    }
                                                                     {module === "reportTemplateConfiguration" &&
                                                                         <td>
                                                                             <Link to={`${modulePath}/design/${item.id}`}>Design</Link>

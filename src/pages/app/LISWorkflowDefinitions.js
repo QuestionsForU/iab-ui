@@ -1,3 +1,5 @@
+import { formatDateValue } from "../common/dateFormatting";
+
 const workflowPages = {
     "/sample-collection": {
         title: "Sample Collection",
@@ -81,9 +83,9 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
+            ["sampleCollectionDate", "Collection Date"],
             ["resultDate", "Result Date"],
-            ["reviewedBy", "Reviewed By"],
         ],
         queue: "technician-approval",
         detailPath: "/technicianapprovals",
@@ -178,16 +180,100 @@ const getItemLabel = (item, field) => {
         status: item.collectionStatus || item.receivingStatus,
     };
     const value = item[field] ?? fallbackFields[field];
+    const formattedValue = formatDateValue(value);
+    if (formattedValue !== value) {
+        return formattedValue;
+    }
     if (value && typeof value === "object") {
-        if (typeof value.toDate === "function") {
-            return value.toDate().toISOString();
-        }
         return value.name || value.text || value.id || "";
     }
     if (typeof value === "string" || typeof value === "number") {
         return value;
     }
     return "";
+};
+
+const enrichTechnicianApprovalResult = (result, samples) => {
+    const sample = samples.find(item => item.id === result.sampleId
+        || (result.sampleNo && item.sampleNo === result.sampleNo));
+    return {
+        ...result,
+        testName: sample?.testName || result.testName || result.hisTestName || result.hisTestCode || result.lisTestCode,
+        sampleCollectionDate: sample?.sampleCollectionDate || result.sampleCollectionDate,
+    };
+};
+
+const buildSampleWorkflowUpdate = ({ action, isCollection, actionDateTime, remarks = "", operator = "" }) => {
+    const note = String(remarks).trim();
+    if (action.includes("Reject")) {
+        return {
+            status: "Rejected",
+            rejectionRemarks: note,
+            ...(isCollection ? { collectionStatus: "Rejected" } : { receivingStatus: "Rejected" }),
+        };
+    }
+
+    const actionDate = new Date(actionDateTime);
+    if (!actionDateTime || Number.isNaN(actionDate.getTime())) {
+        throw new Error("Enter a valid collection or receiving date and time.");
+    }
+
+    if (isCollection) {
+        return {
+            status: "Collected",
+            collectionStatus: "Collected",
+            sampleCollectionDate: actionDate.toISOString(),
+            sampleCollectionRemarks: note,
+            ...(operator ? { collectedBy: operator } : {}),
+        };
+    }
+
+    return {
+        status: "Received",
+        receivingStatus: "Received",
+        sampleReceivedDate: actionDate.toISOString(),
+        sampleReceivingRemarks: note,
+        ...(operator ? { receivedBy: operator } : {}),
+    };
+};
+
+const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the technician approving this result.");
+    }
+
+    return {
+        status: "Reviewed",
+        reviewedBy: reviewerName,
+        reviewDate: reviewedAt.toISOString(),
+    };
+};
+
+const buildDoctorAuthorizationUpdate = (reviewer, authorizedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the doctor authorizing this result.");
+    }
+
+    return {
+        status: "Authorized",
+        authorizedBy: reviewerName,
+        authorizationDate: authorizedAt.toISOString(),
+    };
+};
+
+const buildDoctorRejectionUpdate = (reviewer, rejectedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the doctor rejecting this result.");
+    }
+
+    return {
+        status: "Rejected",
+        rejectedBy: reviewerName,
+        rejectedDate: rejectedAt.toISOString(),
+    };
 };
 
 const matchesQueue = (item, queue) => {
@@ -212,10 +298,13 @@ const matchesQueue = (item, queue) => {
         return ["authorized", "approved", "released"].includes(status);
     }
     if (queue === "technician-approval") {
-        return !item.reviewedBy;
+        return !item.reviewedBy && (
+            ["reportgenerated", "result entered"].includes(status)
+            || ["", "new", "pending"].includes(status)
+        );
     }
     if (queue === "doctor-approval") {
-        return Boolean(item.reviewedBy) && !item.authorizedBy;
+        return Boolean(item.reviewedBy) && !item.authorizedBy && status !== "rejected";
     }
     if (queue === "approved") {
         return Boolean(item.authorizedBy);
@@ -252,4 +341,15 @@ const reportRoutes = {
     "/reports/collector-commission": "Collector Commission",
 };
 
-export { getItemLabel, matchesQueue, radiologyPaths, reportRoutes, workflowPages };
+export {
+    buildDoctorAuthorizationUpdate,
+    buildDoctorRejectionUpdate,
+    buildSampleWorkflowUpdate,
+    buildTechnicianApprovalUpdate,
+    enrichTechnicianApprovalResult,
+    getItemLabel,
+    matchesQueue,
+    radiologyPaths,
+    reportRoutes,
+    workflowPages,
+};
