@@ -108,3 +108,11 @@ describe("Patient Master list search", () => {
         expect(filterBySearch(patients, "PAT000001", searchableFields).map(item => item.id)).toEqual(["1"]);
     });
 });
+
+describe("Sale Invoice list search", () => {
+    it("uses text rendering for numeric sale invoice status fields", () => {
+        const schema = buildLisListSchema("saleInvoice");
+        expect(schema.fields.find(field => field.field === "invoiceStatus").type).toBe("text");
+        expect(schema.fields.find(field => field.field === "paymentStatus").type).toBe("text");
+    });
+});
