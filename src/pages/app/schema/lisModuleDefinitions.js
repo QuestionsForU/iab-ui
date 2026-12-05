@@ -385,8 +385,8 @@ export const lisModuleDefinitions = [
         fields: [
             text("invoiceNo", "Invoice No", true),
             date("invoiceDate", "Invoice Date", true),
-            choice("invoiceStatus", "Status", ["Draft", "Finalized", "Cancelled"]),
-            choice("paymentStatus", "Payment", ["Pending", "Paid"]),
+            choice("invoiceStatus", "Status", ["Draft", "Confirmed", "Cancelled"]),
+            choice("paymentStatus", "Payment", ["Unpaid", "Partially Paid", "Paid"]),
             relation("patientId", "Patient", "patient", "name", true),
             relation("requestDetailId", "Test Request", "testRequest", "sampleNo"),
             relation("patientVisitId", "Patient Visit", "patientVisit", "visitId"),

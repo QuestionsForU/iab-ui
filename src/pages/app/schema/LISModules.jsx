@@ -29,10 +29,12 @@ const createListSchema = (definition) => ({
         : null,
     fields: definition.listFields.map((fieldName, index) => {
         const field = definition.fields.find(item => item.field === fieldName);
+        const isSaleInvoiceStatusField = definition.module === "saleInvoice"
+            && (fieldName === "invoiceStatus" || fieldName === "paymentStatus");
         return {
             text: field.text,
             field: field.field,
-            type: index === 0 ? "link" : (field.type === "lookup" ? "lookup" : field.type === "date" || field.type === "datetime" ? field.type : field.type === "number" ? "number" : "text"),
+            type: isSaleInvoiceStatusField ? "text" : (index === 0 ? "link" : (field.type === "lookup" ? "lookup" : field.type === "date" || field.type === "datetime" ? field.type : field.type === "number" ? "number" : "text")),
             schema: field.schema,
             sorting: false,
             searching: true,

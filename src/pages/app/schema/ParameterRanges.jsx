@@ -18,7 +18,7 @@ const rangeField = (field) => ({ width: 12, labelAlign: "left", ...field });
 export const parameterRangeFields = [
     {
         type: "area",
-        width: 12,
+        width: 6,
         fields: [
             rangeField({ text: "Range Code", field: "rangeCode", fieldIcon: "pencil", type: "text", readonly: true }),
             rangeField({ text: "Range Value", field: "rangeValue", fieldIcon: "pencil", type: "text" }),
@@ -33,6 +33,12 @@ export const parameterRangeFields = [
             }),
             rangeField({ text: "Age From", field: "ageFrom", fieldIcon: "pencil", type: "number" }),
             rangeField({ text: "Age To", field: "ageTo", fieldIcon: "pencil", type: "number" }),
+        ],
+    },
+    {
+        type: "area",
+        width: 6,
+        fields: [
             rangeField({
                 text: "Age Type",
                 field: "ageType",

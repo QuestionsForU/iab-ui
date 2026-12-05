@@ -88,4 +88,13 @@ describe("LIS master forms from the bug list", () => {
         expect(definition("sample").fields.find(field => field.field === "testName").text).toBe("Test Name");
         expect(definition("sample").fields.find(field => field.field === "sampleCollectionDate").text).toBe("Collection Date");
     });
+
+    it("renders numeric sale invoice status fields as text labels", () => {
+        const saleInvoice = definition("saleInvoice");
+        const invoiceStatus = saleInvoice.fields.find(field => field.field === "invoiceStatus");
+        const paymentStatus = saleInvoice.fields.find(field => field.field === "paymentStatus");
+
+        expect(invoiceStatus.schema.items.map(item => item.name)).toEqual(["Draft", "Confirmed", "Cancelled"]);
+        expect(paymentStatus.schema.items.map(item => item.name)).toEqual(["Unpaid", "Partially Paid", "Paid"]);
+    });
 });

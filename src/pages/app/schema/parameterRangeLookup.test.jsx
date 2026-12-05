@@ -23,9 +23,11 @@ jest.mock("react-redux", () => ({
 
 describe("parameter range and equipment fields", () => {
     it("shows parameter master names in the searchable parameter list", () => {
-        const { container } = render(<IUIPageElement schema={parameterRangeFields[0].fields} value={{}} />);
-        const parameter = parameterRangeFields[0].fields.find(field => field.field === "parameter");
+        const fields = parameterRangeFields.flatMap(area => area.fields);
+        const { container } = render(<IUIPageElement schema={fields} value={{}} />);
+        const parameter = fields.find(field => field.field === "parameter");
 
+        expect(parameterRangeFields.map(area => area.width)).toEqual([6, 6]);
         expect(parameter.schema.searchable).toBe(true);
         expect(parameter.labelAlign).toBe("left");
         expect(screen.getByPlaceholderText("Type to search parameters...")).toBeTruthy();
