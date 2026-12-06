@@ -44,11 +44,18 @@ const IUIList = (props) => {
         const persistedPageSize = options?.recordPerPage ?? defaultPageLength;
         const pageOptions = {
             ...options,
+            currentPage: 1,
             recordPerPage: persistedPageSize,
-            ...(schema.filters ? { filters: schema.filters } : {}),
+            filters: schema.filters || null,
+            ...(module === "sample" ? {
+                search: "",
+                searchCondition: null,
+                searchMode: "contains",
+                searchFields: searchFieldsFor(schema),
+            } : {}),
         };
         dispatch(getData({ module: module, options: pageOptions }));
-    }, [defaultPageLength, dispatch, module, schema.filters]);
+    }, [defaultPageLength, dispatch, module, schema]);
 
     useEffect(() => {
         if (module === "sample") {

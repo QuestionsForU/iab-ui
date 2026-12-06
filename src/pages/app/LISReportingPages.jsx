@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Form, Table } from "react-bootstrap";
+import { getData } from "../../store/api-db";
+import { Alert, Badge, Button, Form, Table } from "react-bootstrap";
 import { REPORT_CONFIGS, REPORT_UI_ONLY_MESSAGE } from "./LISReportDefinitions";
 
 const PageHeading = ({ title }) => (
@@ -9,8 +11,8 @@ const PageHeading = ({ title }) => (
     </div>
 );
 
-const FilterPanel = ({ children }) => (
-    <div className="main-card mb-3 card">
+const FilterPanel = ({ children, className = "" }) => (
+    <div className={`main-card mb-3 card ${className}`}>
         <div className="card-body">{children}</div>
     </div>
 );
@@ -223,29 +225,145 @@ const CommissionReportPage = ({ config }) => {
 };
 
 const PrintReportSearchPage = ({ config, radiology = false }) => {
+    const dispatch = useDispatch();
     const [lookupValue, setLookupValue] = useState("");
+    const [printMode, setPrintMode] = useState("all");
+    const [specificResultId, setSpecificResultId] = useState("");
+    const [searchError, setSearchError] = useState("");
+
+    const invoices = useSelector(state => state.api.saleInvoice?.items || []);
+    const patients = useSelector(state => state.api.patient?.items || []);
+    const samples = useSelector(state => state.api.sample?.items || []);
+    const testResults = useSelector(state => state.api.testResult?.items || []);
+    const resultDetails = useSelector(state => state.api.testResultDetail?.items || []);
+
+    useEffect(() => {
+        ["saleInvoice", "patient", "sample", "testResult", "testResultDetail"]
+            .forEach(module => dispatch(getData({
+                module,
+                options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            })));
+    }, [dispatch]);
+
+    const approvedResults = useMemo(() => (testResults || []).filter(result =>
+        Boolean(result.authorizedBy) || ["Authorized", "Approved", "Released"].includes(result.status)
+    ), [testResults]);
+
+    const labOptions = useMemo(() => {
+        const options = new Map();
+        approvedResults.forEach(result => {
+            const sample = (samples || []).find(item =>
+                String(item.id) === String(result.sampleId)
+                || (result.sampleNo && item.sampleNo === result.sampleNo)
+                || (result.barcode && item.barcode === result.barcode)
+            );
+            const labNo = sample?.barcode || sample?.sampleNo || result.barcode || result.sampleNo;
+            if (!labNo) return;
+            const invoice = (invoices || []).find(item => String(item.id) === String(sample?.saleInvoiceId)
+                || (item.invoiceNo && labNo.startsWith(item.invoiceNo)));
+            const patient = (patients || []).find(item => String(item.id) === String(result.patientId || sample?.patientId));
+            if (!options.has(String(labNo))) {
+                options.set(String(labNo), {
+                    labNo: String(labNo),
+                    invoice,
+                    patient,
+                    sample,
+                    result,
+                });
+            }
+        });
+        return [...options.values()].sort((a, b) => b.labNo.localeCompare(a.labNo));
+    }, [approvedResults, invoices, patients, samples]);
+
+    const selectedOption = labOptions.find(option => option.labNo === lookupValue) || null;
+    const selectedInvoice = selectedOption?.invoice || null;
+    const selectedPatient = selectedOption?.patient || null;
+    const selectedSample = selectedOption?.sample || null;
+
+    const reportResults = useMemo(() => {
+        if (!selectedOption) return [];
+        const labNo = selectedOption.labNo;
+        return approvedResults.filter(result => {
+            const sample = (samples || []).find(item =>
+                String(item.id) === String(result.sampleId)
+                || (result.sampleNo && item.sampleNo === result.sampleNo)
+                || (result.barcode && item.barcode === result.barcode)
+            );
+            const resultLabNo = sample?.barcode || sample?.sampleNo || result.barcode || result.sampleNo;
+            if (printMode === "specific") {
+                return String(result.id) === String(specificResultId);
+            }
+            if (selectedOption.invoice?.invoiceNo) {
+                return String(resultLabNo || "").startsWith(selectedOption.invoice.invoiceNo);
+            }
+            return String(resultLabNo || "") === labNo;
+        });
+    }, [approvedResults, printMode, samples, selectedOption, specificResultId]);
+
+    const refresh = () => {
+        ["saleInvoice", "patient", "sample", "testResult", "testResultDetail"]
+            .forEach(module => dispatch(getData({ module, options: { recordPerPage: 0 } })));
+    };
+
+    const reset = () => {
+        setLookupValue("");
+        setPrintMode("all");
+        setSpecificResultId("");
+        setSearchError("");
+    };
+
+    const printReport = () => {
+        if (!selectedOption) {
+            setSearchError("Please select a Lab No.");
+            return;
+        }
+        if (printMode === "specific" && !specificResultId) {
+            setSearchError("Please select a report to print.");
+            return;
+        }
+        setSearchError("");
+        window.print();
+    };
+
     const fieldLabel = radiology ? "Accession No" : "Lab No";
     const reportName = radiology ? "Radiology Diagnostic Report" : "Diagnostic Report";
+    const patientName = selectedInvoice?.patientName || selectedPatient?.name || selectedSample?.patientName || "—";
+    const patientNo = selectedInvoice?.patientNo || selectedPatient?.patientNo || selectedPatient?.hisPatientId || selectedSample?.patientNo || "—";
+    const ageGender = selectedPatient?.ageGender
+        || (selectedPatient?.age || selectedPatient?.gender
+            ? `${selectedPatient?.age || "—"} / ${selectedPatient?.gender || "—"}`
+            : selectedSample?.ageGender || "—");
 
     return (
         <>
             <PageHeading title={config.title} />
-            <FilterPanel>
+            <FilterPanel className="diagnostic-report-search">
                 <h5 className="mb-2">{config.title}</h5>
                 <p className="text-muted">
                     {radiology
                         ? "Authorized radiology reports — paid invoices only."
                         : "Paid invoices only. Print All requires every test approved; individual approved tests may print earlier."}
                 </p>
-                <Form>
+                {searchError && <Alert variant="danger">{searchError}</Alert>}
+                <Form onSubmit={event => { event.preventDefault(); printReport(); }}>
                     <div className="row g-3">
                         <Form.Group className="col-md-8" controlId={radiology ? "radiology-accession" : "diagnostic-lab-number"}>
                             <Form.Label>{fieldLabel}</Form.Label>
-                            <Form.Control
-                                value={lookupValue}
-                                onChange={event => setLookupValue(event.target.value)}
-                                placeholder={`Select ${fieldLabel.toLowerCase()}`}
-                            />
+                            {radiology ? (
+                                <Form.Control value={lookupValue} onChange={event => setLookupValue(event.target.value)} placeholder="Enter accession number" />
+                            ) : (
+                                <Form.Control as="select" value={lookupValue} onChange={event => {
+                                    setLookupValue(event.target.value);
+                                    setSpecificResultId("");
+                                }}>
+                                    <option value="">Select lab no</option>
+                                    {labOptions.map(option => (
+                                        <option key={option.labNo} value={option.labNo}>
+                                            {option.labNo} — {option.patient?.name || option.invoice?.patientName || option.sample?.patientName || "Unknown patient"}
+                                        </option>
+                                    ))}
+                                </Form.Control>
+                            )}
                         </Form.Group>
                     </div>
                     {!radiology && (
@@ -253,73 +371,85 @@ const PrintReportSearchPage = ({ config, radiology = false }) => {
                             <Form.Group className="col-md-8">
                                 <Form.Label>Print</Form.Label>
                                 <div className="d-flex gap-3">
-                                    <Form.Check type="radio" name="diagnostic-print-mode" label="All Reports" disabled />
-                                    <Form.Check type="radio" name="diagnostic-print-mode" label="Specific Report" disabled />
+                                    <Form.Check type="radio" name="diagnostic-print-mode" label="All Reports" checked={printMode === "all"} onChange={() => setPrintMode("all")} />
+                                    <Form.Check type="radio" name="diagnostic-print-mode" label="Specific Report" checked={printMode === "specific"} onChange={() => setPrintMode("specific")} />
                                 </div>
-                                <Form.Select className="mt-2" disabled>
-                                    <option>Select report</option>
-                                </Form.Select>
+                                {printMode === "specific" && (
+                                    <Form.Select className="mt-2" value={specificResultId} onChange={event => setSpecificResultId(event.target.value)}>
+                                        <option value="">Select report</option>
+                                        {approvedResults.filter(result => {
+                                            const resultLabNo = (samples || []).find(sample =>
+                                                String(sample.id) === String(result.sampleId)
+                                                || (result.sampleNo && sample.sampleNo === result.sampleNo)
+                                            );
+                                            return !selectedInvoice?.invoiceNo
+                                                || String(resultLabNo?.barcode || resultLabNo?.sampleNo || result.barcode || result.sampleNo || "").startsWith(selectedInvoice.invoiceNo);
+                                        }).map(result => (
+                                            <option key={result.id} value={result.id}>{result.testName || result.hisTestName || result.hisTestCode || result.sampleNo}</option>
+                                        ))}
+                                    </Form.Select>
+                                )}
                             </Form.Group>
                         </div>
                     )}
                     <div className="d-flex gap-2 mt-3">
-                        <Button type="button" size="sm" variant="outline-secondary" disabled title="Lookup services are unavailable">Refresh list</Button>
-                        <Button type="button" size="sm" disabled>Search</Button>
-                        <Button type="button" size="sm" variant="outline-secondary" onClick={() => setLookupValue("")}>Reset</Button>
-                        <Button type="button" size="sm" variant="success" disabled>Print Report</Button>
+                        <Button type="button" size="sm" variant="outline-secondary" onClick={refresh}>Refresh list</Button>
+                        <Button type="submit" size="sm">Search</Button>
+                        <Button type="button" size="sm" variant="outline-secondary" onClick={reset}>Reset</Button>
+                        <Button type="button" size="sm" variant="success" onClick={printReport} disabled={!selectedOption}>Print Report</Button>
                     </div>
                 </Form>
             </FilterPanel>
-            <FilterPanel>
+            <FilterPanel className="diagnostic-report-output">
                 <h5>{reportName}</h5>
-                <p className="text-muted mb-0">The printable report and patient results require the report service and are not available in this UI-only port.</p>
                 {radiology ? (
-                    <>
-                        <Table bordered responsive className="mt-3">
-                            <tbody>
-                                <tr><th>Accession No</th><td>—</td><th>Invoice No</th><td>—</td></tr>
-                                <tr><th>Patient</th><td colSpan={3}>—</td></tr>
-                                <tr><th>MR No</th><td>—</td><th>Visit ID</th><td>—</td></tr>
-                                <tr><th>Age / Gender</th><td>—</td><th>Reported</th><td>—</td></tr>
-                            </tbody>
-                        </Table>
-                        {["Clinical History", "Findings", "Impression", "Recommendation"].map(section => (
-                            <section key={section} className="border rounded p-3 mb-3">
-                                <h6>{section}</h6>
-                                <p className="mb-0 text-muted">—</p>
-                            </section>
-                        ))}
-                    </>
+                    <Table bordered responsive className="mt-3">
+                        <tbody>
+                            <tr><th>Accession No</th><td>{lookupValue || "—"}</td><th>Invoice No</th><td>{selectedInvoice?.invoiceNo || "—"}</td></tr>
+                            <tr><th>Patient</th><td colSpan={3}>{patientName}</td></tr>
+                        </tbody>
+                    </Table>
                 ) : (
                     <>
                         <Table bordered responsive className="mt-3">
                             <tbody>
-                                <tr><th>Patient Name</th><td>—</td><th>Collected</th><td>—</td></tr>
-                                <tr><th>Age / Gender</th><td>—</td><th>Received</th><td>—</td></tr>
-                                <tr><th>UHID / MR No</th><td>—</td><th>Reported</th><td>—</td></tr>
-                                <tr><th>Visit ID</th><td>—</td><th>Status</th><td>—</td></tr>
-                                <tr><th>Referring Doctor</th><td>—</td><th>Centre</th><td>—</td></tr>
-                                <tr><th>Lab No</th><td>—</td><th>Invoice No</th><td>—</td></tr>
+                                <tr><th>Patient Name</th><td>{patientName}</td><th>Collected</th><td>{selectedSample?.sampleCollectionDate ? new Date(selectedSample.sampleCollectionDate).toLocaleString() : "—"}</td></tr>
+                                <tr><th>Age / Gender</th><td>{ageGender}</td><th>Received</th><td>{selectedSample?.sampleReceivedDate ? new Date(selectedSample.sampleReceivedDate).toLocaleString() : "—"}</td></tr>
+                                <tr><th>UHID / MR No</th><td>{patientNo}</td><th>Reported</th><td>{reportResults.map(result => result.resultDate ? new Date(result.resultDate).toLocaleString() : "—").join(", ")}</td></tr>
+                                <tr><th>Visit ID</th><td>{selectedInvoice?.patientVisitId || "—"}</td><th>Status</th><td>{reportResults.length ? "Approved" : "—"}</td></tr>
+                                <tr><th>Referring Doctor</th><td>{selectedInvoice?.referralType || "—"}</td><th>Centre</th><td>ZoryaLMS</td></tr>
+                                <tr><th>Lab No</th><td>{lookupValue || "—"}</td><th>Invoice No</th><td>{selectedInvoice?.invoiceNo || selectedSample?.invoiceNo || "—"}</td></tr>
                             </tbody>
                         </Table>
-                        <Table responsive className="mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Test Name / Parameter</th>
-                                    <th className="text-center">Result</th>
-                                    <th className="text-center">Unit</th>
-                                    <th className="text-center">Bio. Ref. Interval</th>
-                                </tr>
-                            </thead>
-                        </Table>
+                        {reportResults.map(result => {
+                            const details = (resultDetails || []).filter(detail => String(detail.testResultId) === String(result.id));
+                            return (
+                                <section key={result.id} className="mt-3">
+                                    <h6 className="border-bottom pb-2">{result.testName || result.hisTestName || result.hisTestCode || "Test Result"}</h6>
+                                    {details.length ? (
+                                        <Table bordered responsive>
+                                            <thead><tr><th>Test Name / Parameter</th><th className="text-center">Result</th><th className="text-center">Unit</th><th className="text-center">Bio. Ref. Interval</th></tr></thead>
+                                            <tbody>{details.map(detail => (
+                                                <tr key={detail.id || `${detail.parameterCode}-${detail.parameterName}`}>
+                                                    <td>{detail.parameterName || detail.parameterCode || "—"}</td>
+                                                    <td className="text-center">{detail.result ?? "—"} {detail.status ? <DiagnosticStatusBadge status={detail.status} /> : <DiagnosticStatusBadge status="New" />}</td>
+                                                    <td className="text-center">{detail.unit || "—"}</td>
+                                                    <td className="text-center">{detail.referenceRange || "—"}</td>
+                                                </tr>
+                                            ))}</tbody>
+                                        </Table>
+                                    ) : <p className="text-muted">No parameter details available.</p>}
+                                </section>
+                            );
+                        })}
+                        {!reportResults.length && <p className="text-muted mb-0">Select an approved Lab No to display the report.</p>}
                         <div className="d-flex justify-content-between mt-5">
-                            <span>Reviewing Technician<br />_________________________</span>
-                            <span>Approving Doctor<br />_________________________</span>
+                            <span>Reviewing Technician: {reportResults.map(result => result.reviewedBy).filter(Boolean).join(", ") || "_________________________"}</span>
+                            <span>Approving Doctor: {reportResults.map(result => result.authorizedBy).filter(Boolean).join(", ") || "_________________________"}</span>
                         </div>
                     </>
                 )}
             </FilterPanel>
-            <Alert variant="info" className="mb-0">{REPORT_UI_ONLY_MESSAGE}</Alert>
         </>
     );
 };
@@ -426,6 +556,14 @@ const CommissionPayoutMemoPageComponent = () => {
             </Alert>
         </>
     );
+};
+
+const DiagnosticStatusBadge = ({ status }) => {
+    const normalized = String(status || "").trim().toLowerCase();
+    if (["abnormal", "high", "low", "h", "l"].includes(normalized)) return <Badge bg="danger">Abnormal</Badge>;
+    if (normalized === "normal") return <Badge bg="success">Normal</Badge>;
+    if (["", "new", "draft", "pending", "not entered"].includes(normalized)) return <Badge bg="primary">New</Badge>;
+    return <Badge bg="secondary">{status}</Badge>;
 };
 
 export const SaleInvoiceRegisterReportPage = () => <RegisterReportPage config={REPORT_CONFIGS["/reports/sale-invoice-register"]} />;

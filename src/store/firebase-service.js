@@ -2,7 +2,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "fire
 import { db, auth } from "./firebase";
 import { collection, addDoc, updateDoc, doc, getDoc, getDocs, query, where, limit, orderBy, and, or, getCountFromServer, runTransaction, setDoc } from "firebase/firestore";
 import { findDuplicate, normalizeName, validateTestRate } from "../pages/app/masterValidation";
-import { isCancelledInvoice, missingCollectionSamples, prepareSaleInvoice, sampleDocumentId } from "../pages/app/saleInvoiceBilling";
+import { isCancelledInvoice, isConfirmedInvoice, missingCollectionSamples, prepareSaleInvoice, sampleDocumentId } from "../pages/app/saleInvoiceBilling";
 import { filterByExactFields, filterBySearch, sortRecords } from "../pages/common/listSearch";
 
 const application = 'DUMMY';
@@ -242,7 +242,7 @@ const createSampleOnce = async (sample) => {
 };
 
 const createCollectionSamples = async (invoice) => {
-    if (isCancelledInvoice(invoice)) {
+    if (isCancelledInvoice(invoice) || !isConfirmedInvoice(invoice)) {
         return;
     }
     const existing = invoice?.id
@@ -266,6 +266,18 @@ api.editData = async (action) => {
         : false;
     if (!wroteNamedRecord && !wroteRateRecord) {
         await updateDoc(docRef, data);
+    }
+    if (action.module === "saleInvoice") {
+        if (isCancelledInvoice(data)) {
+            const existing = await getDocs(query(collection(db, "sample"), where("saleInvoiceId", "==", data.id)));
+            await Promise.all(existing.docs.map(sampleDoc => updateDoc(doc(db, "sample", sampleDoc.id), {
+                status: "Rejected",
+                collectionStatus: "Rejected",
+                rejectionRemarks: "Sale invoice cancelled",
+            })));
+        } else {
+            await createCollectionSamples(data);
+        }
     }
 
     return { data: data.id };

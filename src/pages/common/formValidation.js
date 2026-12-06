@@ -29,9 +29,8 @@ const validateFormFields = (values, fields) => {
             }
         }
         if (item.type === 'phone' && values && values[item?.field]) {
-            const regex = /^(\+\d{1,3}[- ]?)?\d{10}$/;
-            if (!regex.test(values[item.field])) {
-                errors[item.field] = 'Invalid phone number.';
+            if (!/^\d{10}$/.test(String(values[item.field]))) {
+                errors[item.field] = 'Enter a valid 10-digit phone number.';
             }
         }
     }

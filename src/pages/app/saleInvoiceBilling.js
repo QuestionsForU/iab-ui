@@ -217,7 +217,18 @@ const prepareSaleInvoice = (invoice, context = {}, { repriceTests = true } = {})
 };
 
 const collectionSamplesForInvoice = (invoice) => {
-    const lines = Array.isArray(invoice?.lines) ? invoice.lines : [];
+    const invoiceLines = Array.isArray(invoice?.lines) ? invoice.lines : [];
+    const lines = invoiceLines.flatMap((line, lineIndex) => {
+        if ((line.itemType === "profile" || line.testProfileId) && Array.isArray(line.profileTests) && line.profileTests.length) {
+            return line.profileTests.map((profileTest, profileIndex) => ({
+                ...line,
+                testId: profileTest.testId || "",
+                testName: profileTest.testName || line.testName,
+                lineItemKey: `${line.testProfileId || lineIndex}-${profileTest.testId || profileIndex}`,
+            }));
+        }
+        return [line];
+    });
     return lines.map((line, index) => {
         const sampleNo = lines.length === 1 ? invoice.invoiceNo : `${invoice.invoiceNo}-${index + 1}`;
         const lineKey = String(line.testId || line.testProfileId || line.lineItemKey || line.testName || index);
@@ -226,9 +237,12 @@ const collectionSamplesForInvoice = (invoice) => {
             sampleNo,
             barcode: sampleNo,
             invoiceNo: invoice.invoiceNo || "",
+            orderNumber: invoice.invoiceNo || "",
+            orderDate: invoice.invoiceDate || invoice.dateCreated || "",
             saleInvoiceId: invoice.id,
             lineKey,
             patientId: invoice.patientId || "",
+            hisPatientId: invoice.patientNo || invoice.patientId || "",
             patientName: invoice.patientName || "",
             patientNo: invoice.patientNo || "",
             testId: line.testId || "",
@@ -236,6 +250,7 @@ const collectionSamplesForInvoice = (invoice) => {
             specimenId: line.specimenId || "",
             testName: line.testName || "",
             hisTestName: line.testName || "",
+            lisTestName: line.testName || "",
             hisTestCode: line.testCode || line.hisTestCode || "",
             department: line.departmentName || line.departmentCode || "",
             departmentName: line.departmentName || line.departmentCode || "",
@@ -246,6 +261,15 @@ const collectionSamplesForInvoice = (invoice) => {
         };
     });
 };
+
+const isConfirmedInvoice = (invoice) => {
+    if (invoice?.invoiceStatus === undefined || invoice?.invoiceStatus === null || invoice?.invoiceStatus === "") {
+        return true;
+    }
+    return invoice.invoiceStatus === 1 || invoice.invoiceStatus === "Confirmed" || invoice.invoiceStatus === "Finalized";
+};
+
+const isDraftInvoice = (invoice) => invoice?.invoiceStatus === 0 || invoice?.invoiceStatus === "Draft";
 
 const isCancelledInvoice = (invoice) => invoice?.invoiceStatus === "Cancelled" || invoice?.invoiceStatus === 2;
 
@@ -261,7 +285,7 @@ const missingCollectionSamples = (invoices = [], samples = []) => {
     ));
     const planned = [];
     (invoices || []).forEach(invoice => {
-        if (!invoice?.id || isCancelledInvoice(invoice)) {
+        if (!invoice?.id || !isConfirmedInvoice(invoice) || isCancelledInvoice(invoice)) {
             return;
         }
         collectionSamplesForInvoice(invoice).forEach(sample => {
@@ -282,6 +306,8 @@ export {
     invoiceInputErrors,
     isActiveRecord,
     isCancelledInvoice,
+    isConfirmedInvoice,
+    isDraftInvoice,
     lineDiscountAmount,
     missingCollectionSamples,
     prepareSaleInvoice,

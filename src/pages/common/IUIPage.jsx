@@ -22,6 +22,7 @@ const IUIPage = (props) => {
 
     // Global State
     const saved = useSelector((state) => state.api[module]?.saved)
+    const selectedItemId = useSelector((state) => state.api[module]?.selectedItemId)
     const items = useSelector((state) => state.api[module]?.items)
     const loggedInUser = useSelector((state) => state.api.loggedInUser)
     const [dirty, setDirty] = useState(false)
@@ -304,8 +305,12 @@ const IUIPage = (props) => {
         }
 
         dispatch(resetSave({ module }));
+        if (module === "patient" && !id && selectedItemId) {
+            navigate(`/sale-invoices/add?patientId=${encodeURIComponent(selectedItemId)}`, { replace: true });
+            return;
+        }
         navigate(pathAfterSave(module, modulePath, pathname), { replace: true });
-    }, [saved, schema?.readonly, module, modulePath, pathname, navigate, dispatch])
+    }, [saved, schema?.readonly, module, modulePath, pathname, navigate, dispatch, id, selectedItemId])
 
     return (
         <>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { addData, editData, getData } from "../../store/api-db";
 import { calculateInvoiceAmounts, filterBillableItems, invoiceInputErrors, isActiveRecord, lineDiscountAmount, standardTestRate } from "./saleInvoiceBilling";
 
@@ -30,6 +30,8 @@ const currency = amount => `₹${(Number(amount) || 0).toFixed(2)}`;
 const SaleInvoiceAddPage = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const requestedPatientId = searchParams.get("patientId") || "";
     const { id: invoiceId } = useParams();
     const loadedInvoiceId = useRef("");
     const [invoiceDate, setInvoiceDate] = useState(() => toLocalDateInput(new Date()));
@@ -116,8 +118,21 @@ const SaleInvoiceAddPage = () => {
         setLines((editingInvoice.lines || []).map((line, index) => ({
             ...line,
             key: line.key || `${line.testId || line.testProfileId || "line"}-${index}`,
+            discountType: line.discountType || "Fixed Amount",
+            discountValue: String(line.discountValue ?? "0"),
         })));
     }, [editingInvoice, invoiceId]);
+
+    useEffect(() => {
+        if (invoiceId || !requestedPatientId || patientId) {
+            return;
+        }
+        const patient = patients.find(item => String(item.id) === String(requestedPatientId));
+        if (patient) {
+            setPatientId(String(patient.id));
+            setPatientSearch(getPatientLabel(patient));
+        }
+    }, [invoiceId, patientId, patients, requestedPatientId]);
 
     const billableItems = useMemo(() => {
         if (modalItemType === "profile") {
@@ -130,6 +145,15 @@ const SaleInvoiceAddPage = () => {
                     code: profile.code || "",
                     type: "profile",
                     rate: Number(profile.packageRate || profile.rate || 0),
+                    profileTests: Array.isArray(profile.profileTests)
+                        ? profile.profileTests.map(profileTest => {
+                            const test = lookupData.hisTest.find(item => String(item.id) === String(profileTest.testId));
+                            return {
+                                ...profileTest,
+                                testName: test ? getName(test) : profileTest.testName || profileTest.testId,
+                            };
+                        })
+                        : [],
                 }));
         }
 
@@ -185,6 +209,7 @@ const SaleInvoiceAddPage = () => {
             quantity: 1,
             discountType: "Fixed Amount",
             discountValue: 0,
+            profileTests: selectedBillable.profileTests || [],
         }]);
         setShowLineModal(false);
     };
@@ -275,6 +300,27 @@ const SaleInvoiceAddPage = () => {
             setSaving(false);
         }
     };
+
+    const cancelInvoice = async () => {
+        if (!invoiceId || !editingInvoice) return;
+        if (!window.confirm("Cancel this sale invoice?")) return;
+        setSaving(true);
+        setError("");
+        setSuccess("");
+        try {
+            await dispatch(editData({
+                module: "saleInvoice",
+                data: { ...editingInvoice, invoiceStatus: 2, status: "Cancelled" },
+            })).unwrap();
+            navigate("/sale-invoices");
+        } catch (cancelError) {
+            setError(cancelError.message || "Unable to cancel the invoice.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const printInvoice = () => window.print();
 
     return (
         <main className="sale-invoice-create-page">
@@ -438,6 +484,8 @@ const SaleInvoiceAddPage = () => {
                     <div className="sale-invoice-create-actions">
                         <Button type="button" onClick={() => saveInvoice(false)} disabled={saving || !invoiceDataReady || (Boolean(invoiceId) && !editingInvoice)}>Save Draft</Button>
                         <Button type="button" variant="success" onClick={() => saveInvoice(true)} disabled={saving || !invoiceDataReady || (Boolean(invoiceId) && !editingInvoice)}>Confirm</Button>
+                        {invoiceId && <Button type="button" variant="warning" onClick={cancelInvoice} disabled={saving || editingInvoice?.invoiceStatus === 2}>Cancel Invoice</Button>}
+                        {invoiceId && <Button type="button" variant="outline-secondary" onClick={printInvoice}>Print</Button>}
                         <Button type="button" variant="outline-secondary" onClick={() => navigate("/sale-invoices")}>Back</Button>
                     </div>
                 </Form>
