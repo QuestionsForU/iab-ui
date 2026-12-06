@@ -52,6 +52,16 @@ const getSampleSpecimenId = (sample, tests = []) =>
     || tests.find(test => String(test.id) === String(sample?.testId))?.specimenId
     || "";
 
+const isRecentReceivedSample = (sample) => {
+    const receivingStatus = normalize(sample?.receivingStatus);
+    const status = normalize(sample?.status);
+    const processedStatuses = ["result entered", "reportgenerated", "reviewed", "authorized", "completed"];
+
+    return receivingStatus === "received"
+        && Boolean(sample?.sampleReceivedDate)
+        && !processedStatuses.includes(status);
+};
+
 const sortRecords = (items, column, direction) => {
     const factor = direction === "asc" ? 1 : -1;
     const field = column || "dateCreated";
@@ -60,4 +70,4 @@ const sortRecords = (items, column, direction) => {
     );
 };
 
-export { filterByExactFields, filterBySearch, getSampleSpecimenId, sortRecords };
+export { filterByExactFields, filterBySearch, getSampleSpecimenId, isRecentReceivedSample, sortRecords };

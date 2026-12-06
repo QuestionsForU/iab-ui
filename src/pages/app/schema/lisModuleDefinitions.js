@@ -163,6 +163,7 @@ export const lisModuleDefinitions = [
         displayField: "sampleNo",
         adding: false,
         routePaths: ["/samples"],
+        filters: [{ name: "receivingStatus", value: "Received" }],
         fields: [
             text("sampleNo", "Sample No", true),
             relation("testRequestId", "Test Request", "testRequest", "sampleNo"),

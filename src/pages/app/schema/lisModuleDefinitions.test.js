@@ -97,4 +97,10 @@ describe("LIS master forms from the bug list", () => {
     it("shows all recent sample records", () => {
         expect(definition("sample").filters).toBeUndefined();
     });
+
+    it("shows only received samples in Recent Samples", () => {
+        expect(definition("sample").filters).toEqual([
+            { name: "receivingStatus", value: "Received" }
+        ]);
+    });
 });

@@ -312,7 +312,14 @@ export const LISWorkflowPage = () => {
     useEffect(() => {
         dispatch(getData({
             module: config.module,
-            options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            options: {
+                recordPerPage: 0,
+                search: "",
+                searchCondition: null,
+                searchMode: null,
+                searchFields: null,
+                filters: null,
+            },
         }));
         if (config.sampleWorkflow === "collection") {
             dispatch(getData({
@@ -1285,7 +1292,12 @@ export const LabResultEntryPage = () => {
             })).unwrap();
             await dispatch(editData({
                 module: "sample",
-                data: { ...sample, status: "ReportGenerated" },
+                data: {
+                    ...sample,
+                    status: "ReportGenerated",
+                    receivingStatus: "Received",
+                    ...(sample.sampleReceivedDate ? { sampleReceivedDate: sample.sampleReceivedDate } : {}),
+                },
             })).unwrap();
 
             await Promise.all(["testResult", "testResultDetail"].map(module =>

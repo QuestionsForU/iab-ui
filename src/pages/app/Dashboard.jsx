@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, Card, Col, Container, Row, Table } from "react-bootstrap";
 import { getData } from "../../store/api-db";
 import { formatDateValue } from "../common/dateFormatting";
+import { isRecentReceivedSample } from "../common/listSearch";
 
 const dashboardModules = [
     { module: "patient", title: "Patient Registration", label: "Patient Records", path: "/patients" },
@@ -33,9 +34,21 @@ const Dashboard = () => {
 
     useEffect(() => {
         dashboardModules.forEach(({ module }) => {
-            dispatch(getData({ module, options: { recordPerPage: 5 } }));
+            dispatch(getData({
+                module,
+                options: module === "sample"
+                    ? { recordPerPage: 0 }
+                    : { recordPerPage: 5 },
+            }));
         });
     }, [dispatch]);
+
+    const receivedSamples = (moduleData.sample?.items || [])
+        .filter(isRecentReceivedSample)
+        .sort((left, right) =>
+            String(right.sampleReceivedDate || "").localeCompare(String(left.sampleReceivedDate || ""))
+        )
+        .slice(0, 5);
 
     const sampleData = moduleData.sample;
     const loadErrors = dashboardModules
@@ -107,7 +120,7 @@ const Dashboard = () => {
                                 <tr><th>Sample</th><th>Patient</th><th>Test</th><th>Status</th><th>Collection Date</th></tr>
                             </thead>
                             <tbody>
-                                {sampleData?.items?.map(item => (
+                                {receivedSamples?.map(item => (
                                     <tr key={item.id}>
                                         <td><Link to={`/samples/${item.id}`}>{getValue(item, "sampleNo")}</Link></td>
                                         <td>{getValue(item, "patientName") === "—" ? getValue(item, "patientId") : getValue(item, "patientName")}</td>

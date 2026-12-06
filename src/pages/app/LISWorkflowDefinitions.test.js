@@ -1,3 +1,4 @@
+import { isRecentReceivedSample } from "../common/listSearch";
 import {
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
@@ -10,6 +11,18 @@ import {
 } from "./LISWorkflowDefinitions";
 
 describe("technician approval queue", () => {
+    it("removes result-entered and later samples from Recent Samples", () => {
+        const received = {
+            receivingStatus: "Received",
+            sampleReceivedDate: "2026-12-06T10:00:00.000Z",
+            status: "Received",
+        };
+
+        expect(isRecentReceivedSample(received)).toBe(true);
+        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed"]
+            .forEach(status => expect(isRecentReceivedSample({ ...received, status })).toBe(false));
+    });
+
     it("includes generated reports and excludes drafts", () => {
         expect(matchesQueue({ status: "ReportGenerated" }, "technician-approval")).toBe(true);
         expect(matchesQueue({ status: "Result Entered" }, "technician-approval")).toBe(true);
