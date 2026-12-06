@@ -77,10 +77,6 @@ describe("LIS master forms from the bug list", () => {
         ]);
     });
 
-    it("limits the recent samples list to received samples", () => {
-        expect(definition("sample").filters).toEqual({ name: "status", value: "Received" });
-    });
-
     it("shows test name after patient in the recent samples list", () => {
         expect(definition("sample").listFields).toEqual([
             "sampleNo", "patientId", "testName", "specimenId", "sampleCollectionDate"
@@ -96,5 +92,9 @@ describe("LIS master forms from the bug list", () => {
 
         expect(invoiceStatus.schema.items.map(item => item.name)).toEqual(["Draft", "Confirmed", "Cancelled"]);
         expect(paymentStatus.schema.items.map(item => item.name)).toEqual(["Unpaid", "Partially Paid", "Paid"]);
+    });
+
+    it("shows all recent sample records", () => {
+        expect(definition("sample").filters).toBeUndefined();
     });
 });

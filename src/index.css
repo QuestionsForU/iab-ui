@@ -549,3 +549,36 @@ html, body, #root {
     width: 140px;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .diagnostic-report-output,
+  .diagnostic-report-output * {
+    visibility: visible;
+  }
+
+  .diagnostic-report-output {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .diagnostic-report-output .card-body {
+    padding: 8mm 10mm !important;
+  }
+
+  .diagnostic-report-output table {
+    font-size: 11px;
+  }
+
+  .diagnostic-report-output section {
+    break-inside: avoid;
+  }
+}

@@ -182,7 +182,6 @@ export const lisModuleDefinitions = [
             longText("rejectionRemarks", "Rejection Remarks"),
             choice("status", "Sample Status", ["Pending", "Collected", "Received", "Rejected", "Processing", "Result Entered", "ReportGenerated", "Completed"]),
         ],
-        filters: { name: "status", value: "Received" },
         listFields: ["sampleNo", "patientId", "testName", "specimenId", "sampleCollectionDate"],
     },
     {

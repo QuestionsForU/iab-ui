@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Form, Modal, Table } from "react-bootstrap";
+import { Alert, Badge, Button, Form, Modal, Table } from "react-bootstrap";
 import { addData, editData, getData } from "../../store/api-db";
 import { formatDateValue } from "../common/dateFormatting";
 import {
@@ -734,7 +734,7 @@ export const LISResultDetailPage = () => {
                                             {isQuality
                                                 ? <><td>{row.mean ?? "—"}</td><td>{row.sd ?? "—"}</td><td>{row.cv ?? "—"}</td></>
                                                 : <><td>{row.unit || "—"}</td><td>{row.referenceRange || "—"}</td></>}
-                                            <td>{row.status || "—"}</td>
+                                            <td>{row.status ? <ResultStatusBadge status={row.status} /> : <Badge bg="primary">New</Badge>}</td>
                                         </tr>
                                     ))}
                                     {!resultDetails.length &&
@@ -998,6 +998,23 @@ export const LISRadiologyPage = () => {
     );
 };
 
+const ResultStatusBadge = ({ status }) => {
+    const normalized = String(status || "").trim().toLowerCase();
+    if (!normalized) {
+        return <Badge bg="secondary">New</Badge>;
+    }
+    if (["abnormal", "high", "low", "h", "l"].includes(normalized)) {
+        return <Badge bg="danger">Abnormal</Badge>;
+    }
+    if (["normal"].includes(normalized)) {
+        return <Badge bg="success">Normal</Badge>;
+    }
+    if (["new", "draft", "pending", "not entered"].includes(normalized)) {
+        return <Badge bg="primary">New</Badge>;
+    }
+    return <Badge bg="secondary">{status}</Badge>;
+};
+
 export const LISReportPage = () => {
     const location = useLocation();
     const title = reportRoutes[location.pathname] || "Reports";
@@ -1234,7 +1251,7 @@ export const LabResultEntryPage = () => {
                 const parameter = parameters.find(item => item.id === mapping.parameterId);
                 const key = mapping.parameterId || mapping.id || String(index);
                 const range = getParameterRange(parameter, parameterRanges, patient || sample);
-                const { status } = getResultFlag(values[key], range);
+                const { status: resultStatus } = getResultFlag(values[key], range);
                 const payload = {
                     testResultId,
                     parameterCode: parameter?.hisParamCode || "",
@@ -1242,7 +1259,7 @@ export const LabResultEntryPage = () => {
                     result: values[key] ?? "",
                     unit: units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "",
                     referenceRange: getReferenceRangeLabel(range),
-                    status,
+                    status: resultStatus,
                 };
                 const detail = currentDetails.find(item => item.testResultId === testResultId
                     && (item.parameterCode === payload.parameterCode || item.parameterName === payload.parameterName));
@@ -1313,12 +1330,12 @@ export const LabResultEntryPage = () => {
                                         const parameter = parameters.find(item => item.id === mapping.parameterId);
                                         const key = mapping.parameterId || mapping.id || String(index);
                                         const range = getParameterRange(parameter, parameterRanges, patient || sample);
-                                        const { flag } = getResultFlag(values[key], range);
+                                        const { status: resultStatus } = getResultFlag(values[key], range);
                                         return (
                                             <tr key={key}><td>{parameter?.hisParamCode || "—"}</td><td>{parameter?.hisParamDescription || parameter?.name || "—"}</td>
                                                 <td><Form.Control aria-label={`Result for ${parameter?.hisParamDescription || parameter?.hisParamCode || "parameter"}`} value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} /></td>
                                                 <td>{units.find(item => item.id === parameter?.unitId)?.name || parameter?.unit || "—"}</td>
-                                                <td>{getReferenceRangeLabel(range) || "—"}</td><td>{flag}</td>
+                                                <td>{getReferenceRangeLabel(range) || "—"}</td><td>{resultStatus ? <ResultStatusBadge status={resultStatus} /> : <Badge bg="primary">New</Badge>}</td>
                                                 <td>{methods.find(item => item.id === parameter?.methodId)?.name || parameter?.method || "—"}</td>
                                             </tr>
                                         );

@@ -11,13 +11,13 @@ describe('validateFormFields', () => {
     it('validates email and phone fields', () => {
         expect(validateFormFields({
             email: 'not-an-email',
-            phone: '123',
+            phone: '9876543210',
         }, [
             { field: 'email', type: 'email' },
             { field: 'phone', type: 'phone' },
         ])).toEqual({
             email: 'Invalid email address.',
-            phone: 'Invalid phone number.',
+            phone: 'Enter a valid 10-digit phone number.',
         });
     });
 

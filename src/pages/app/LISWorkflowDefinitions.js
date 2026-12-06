@@ -10,7 +10,7 @@ const workflowPages = {
             ["sampleNo", "Order No."],
             ["patientName", "Patient"],
             ["testName", "Test"],
-            ["department", "Department"],
+            ["department", "Status"],
             ["collectionStatus", "Status"],
         ],
         queue: "collection",
@@ -205,6 +205,17 @@ const enrichTechnicianApprovalResult = (result, samples) => {
 
 const buildSampleWorkflowUpdate = ({ action, isCollection, actionDateTime, remarks = "", operator = "" }) => {
     const note = String(remarks).trim();
+    if (action.includes("Recollect") && isCollection) {
+        return {
+            status: "Pending",
+            collectionStatus: "Pending",
+            receivingStatus: "Pending",
+            sampleCollectionDate: "",
+            collectedBy: "",
+            recollectRemarks: note,
+            recollectedAt: actionDateTime ? new Date(actionDateTime).toISOString() : new Date().toISOString(),
+        };
+    }
     if (action.includes("Reject")) {
         return {
             status: "Rejected",
