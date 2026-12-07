@@ -98,7 +98,7 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
             ["resultDate", "Result Date"],
             ["authorizedBy", "Authorized By"],
         ],

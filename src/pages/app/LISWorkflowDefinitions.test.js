@@ -150,4 +150,9 @@ describe("technician approval queue", () => {
             ["resultDate", "Result Date"],
         ]);
     });
+
+    it("shows a test name on the approved samples list", () => {
+        expect(workflowPages["/approvedsamples"].fields).toContainEqual(["testName", "Test"]);
+        expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
+    });
 });
