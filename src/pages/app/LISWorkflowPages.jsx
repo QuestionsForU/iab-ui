@@ -7,6 +7,7 @@ import { formatDateValue } from "../common/dateFormatting";
 import {
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,
@@ -579,17 +580,29 @@ export const LISResultDetailPage = () => {
         setApprovalMessage("");
         setSavingAction("reject");
         try {
+            if (!sample?.id) {
+                throw new Error("Unable to find the sample associated with this result.");
+            }
+            const technicianUpdate = buildTechnicianApprovalUpdate(reviewer);
+            const sampleRejectionUpdate = buildTechnicianSampleRejectionUpdate(reviewNote);
+
+            await dispatch(editData({
+                module: "sample",
+                data: { ...sample, ...sampleRejectionUpdate },
+            })).unwrap();
             await dispatch(editData({
                 module: "testResult",
                 data: {
                     ...result,
-                    ...buildTechnicianApprovalUpdate(reviewer),
+                    ...technicianUpdate,
                     status: "Rejected",
                     technicianNote: reviewNote,
                 },
             })).unwrap();
-            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
-            setApprovalMessage("Result rejected and removed from Technician Approval.");
+            await Promise.all(["sample", "testResult"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            setApprovalMessage("Sample rejected and moved to Rejected Samples.");
         } catch (error) {
             setApprovalError(error.message || "Unable to reject this result.");
         } finally {

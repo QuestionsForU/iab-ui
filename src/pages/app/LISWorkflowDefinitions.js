@@ -260,6 +260,11 @@ const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
     };
 };
 
+const buildTechnicianSampleRejectionUpdate = (remarks = "") => ({
+    status: "Rejected",
+    rejectionRemarks: String(remarks).trim(),
+});
+
 const buildDoctorAuthorizationUpdate = (reviewer, authorizedAt = new Date()) => {
     const reviewerName = String(reviewer || "").trim();
     if (!reviewerName) {
@@ -356,6 +361,7 @@ export {
     buildDoctorRejectionUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,

@@ -4,6 +4,7 @@ import {
     buildDoctorRejectionUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,
@@ -89,6 +90,19 @@ describe("technician approval queue", () => {
             status: "Rejected",
             reviewedBy: "technician@example.com",
         }, "doctor-approval")).toBe(false);
+    });
+
+    it("moves a technician-rejected sample to the rejected queue", () => {
+        const rejectedSample = {
+            id: "s1",
+            ...buildTechnicianSampleRejectionUpdate("  Invalid sample  "),
+        };
+
+        expect(rejectedSample).toMatchObject({
+            status: "Rejected",
+            rejectionRemarks: "Invalid sample",
+        });
+        expect(matchesQueue(rejectedSample, "rejected")).toBe(true);
     });
 
     it("moves an authorized result from doctor approval to approved samples", () => {
