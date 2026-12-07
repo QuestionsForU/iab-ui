@@ -314,6 +314,7 @@ export const LISWorkflowPage = () => {
     const dataSet = useSelector(state => state.api[config.module]);
     const invoices = useSelector(state => state.api.saleInvoice);
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const [search, setSearch] = useState("");
     const reconciling = useRef(false);
 
@@ -337,6 +338,9 @@ export const LISWorkflowPage = () => {
         }
         if (config.queue === "technician-approval") {
             dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS }));
+        }
+        if (config.queue === "rejected") {
+            dispatch(getData({ module: "specimen", options: ALL_RECORDS_OPTIONS }));
         }
     }, [config.module, config.queue, config.sampleWorkflow, dispatch]);
 
@@ -365,9 +369,20 @@ export const LISWorkflowPage = () => {
     const rows = useMemo(() => {
         const items = (dataSet?.items || [])
             .filter(item => matchesQueue(item, config.queue))
-            .map(item => config.queue === "technician-approval"
-                ? enrichTechnicianApprovalResult(item, samples)
-                : item);
+            .map(item => {
+                if (config.queue === "technician-approval") {
+                    return enrichTechnicianApprovalResult(item, samples);
+                }
+                if (config.queue === "rejected") {
+                    return {
+                        ...item,
+                        specimenName: getSampleSpecimenName(item, null, null, specimens)
+                            || item.specimenCode
+                            || item.specimenId,
+                    };
+                }
+                return item;
+            });
         const term = search.trim().toLowerCase();
         if (!term) {
             return items;
@@ -375,7 +390,7 @@ export const LISWorkflowPage = () => {
         return items.filter(item => config.fields.some(([field]) =>
             String(getItemLabel(item, field)).toLowerCase().includes(term)
         ));
-    }, [config.fields, config.queue, dataSet?.items, samples, search]);
+    }, [config.fields, config.queue, dataSet?.items, samples, search, specimens]);
     const detailPath = config.detailPath || `/${config.module}s`;
 
     if (config.sampleWorkflow) {

@@ -178,7 +178,12 @@ describe("technician approval queue", () => {
 
     it("shows a test name on the doctor approvals list", () => {
         expect(workflowPages["/doctorapprovals"].fields).toContainEqual(["testName", "Test"]);
+        expect(workflowPages["/doctorapprovals"].fields).toContainEqual(["sampleCollectionDate", "Collection Date"]);
         expect(workflowPages["/doctorapprovals"].fields).not.toContainEqual(["authorizedBy", "Authorized By"]);
         expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
+    });
+
+    it("shows specimen name on the rejected samples list", () => {
+        expect(workflowPages["/rejectedsamples"].fields).toContainEqual(["specimenName", "Specimen"]);
     });
 });
