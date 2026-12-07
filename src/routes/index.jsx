@@ -43,7 +43,7 @@ import { AddModules, EditModules, ListModules, ViewModules } from "../configurat
 // import { ListInvoiceItem } from "../pages/app/schema/InvoiceItems";
 
 const Routes = () => {
-    const { token } = useAuth();
+    const { token, isAuthInitialized } = useAuth();
 
     // Define public routes accessible to all users
     const routesForPublic = [
@@ -608,6 +608,10 @@ const Routes = () => {
     ];
 
     // Combine and conditionally include routes based on authentication status
+    if (!isAuthInitialized) {
+        return null;
+    }
+
     const router = createBrowserRouter([
         ...routesForPublic,
         ...(!token ? routesForNotAuthenticatedOnly : []),

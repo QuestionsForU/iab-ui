@@ -26,7 +26,7 @@ const Home = () => {
             {token && !token.logout ?
                 <Navigate to="./home" />
                 :
-                <Navigate to="./logout" />
+                <Navigate to="/login" replace />
             }
         </>
     )

@@ -114,6 +114,9 @@ export const apiSlice = createSlice({
     name: 'ilab-api',
     initialState,
     reducers: {
+        clearLoggedInUser: (state) => {
+            state.loggedInUser = null;
+        },
         setModuleDataItem: (state, action) => {
             state[action?.payload?.module] = { items: action?.payload?.data }
         },
@@ -336,5 +339,7 @@ export const apiSlice = createSlice({
 
 // Action creators are generated for each case reducer function
 export const { setModuleDataItem, resetSave, selectModuleItem } = apiSlice.actions
+
+export const { clearLoggedInUser } = apiSlice.actions;
 
 export default apiSlice.reducer
