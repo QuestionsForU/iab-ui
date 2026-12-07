@@ -260,10 +260,19 @@ const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
     };
 };
 
-const buildTechnicianSampleRejectionUpdate = (remarks = "") => ({
-    status: "Rejected",
-    rejectionRemarks: String(remarks).trim(),
-});
+const buildTechnicianSampleRejectionUpdate = (reviewer, remarks = "", rejectedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the technician rejecting this sample.");
+    }
+
+    return {
+        status: "Rejected",
+        rejectionRemarks: String(remarks).trim(),
+        rejectedBy: reviewerName,
+        rejectedDate: rejectedAt.toISOString(),
+    };
+};
 
 const buildDoctorAuthorizationUpdate = (reviewer, authorizedAt = new Date()) => {
     const reviewerName = String(reviewer || "").trim();

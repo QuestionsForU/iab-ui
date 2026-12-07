@@ -88,6 +88,22 @@ export const getResultDepartment = (result, request, sample, test, departments =
     return objectDepartment?.departmentName || objectDepartment?.name || objectDepartment?.text || "";
 };
 
+export const getRejectedSampleDetails = (sample, testResult) => {
+    const resultWasRejected = String(testResult?.status || "").toLowerCase() === "rejected";
+    return {
+        reportDate: sample?.resultDate || testResult?.resultDate,
+        technician: sample?.reviewedBy || sample?.technicianName
+            || testResult?.reviewedBy || testResult?.technicianName,
+        rejectionReason: sample?.rejectionReason || sample?.rejectionRemarks || sample?.rejectionReasonId
+            || testResult?.rejectionReason || testResult?.technicianNote,
+        rejectedBy: sample?.rejectedBy || testResult?.rejectedBy
+            || (resultWasRejected ? testResult?.reviewedBy : ""),
+        rejectedOn: sample?.rejectedDate || sample?.rejectedOn
+            || testResult?.rejectedDate || testResult?.rejectedOn
+            || (resultWasRejected ? testResult?.reviewDate : ""),
+    };
+};
+
 export const getParameterRange = (parameter, ranges, patient) => {
     if (!parameter?.id) {
         return null;

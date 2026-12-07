@@ -95,12 +95,18 @@ describe("technician approval queue", () => {
     it("moves a technician-rejected sample to the rejected queue", () => {
         const rejectedSample = {
             id: "s1",
-            ...buildTechnicianSampleRejectionUpdate("  Invalid sample  "),
+            ...buildTechnicianSampleRejectionUpdate(
+                "tech@example.com",
+                "  Invalid sample  ",
+                new Date("2026-11-29T03:45:00.000Z")
+            ),
         };
 
         expect(rejectedSample).toMatchObject({
             status: "Rejected",
             rejectionRemarks: "Invalid sample",
+            rejectedBy: "tech@example.com",
+            rejectedDate: "2026-11-29T03:45:00.000Z",
         });
         expect(matchesQueue(rejectedSample, "rejected")).toBe(true);
     });

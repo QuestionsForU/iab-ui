@@ -17,7 +17,14 @@ import {
     reportRoutes,
     workflowPages,
 } from "./LISWorkflowDefinitions";
-import { getParameterRange, getReferenceRangeLabel, getResultDepartment, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
+import {
+    getParameterRange,
+    getReferenceRangeLabel,
+    getRejectedSampleDetails,
+    getResultDepartment,
+    getResultFlag,
+    getSampleSpecimenName,
+} from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
 
@@ -465,6 +472,7 @@ export const LISResultDetailPage = () => {
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const testResults = useSelector(state => state.api.testResult?.items || EMPTY_ITEMS);
     const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
     const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const departments = useSelector(state => state.api.department?.items || EMPTY_ITEMS);
@@ -484,6 +492,8 @@ export const LISResultDetailPage = () => {
             ["sample", "hisTest", "department"].forEach(relatedModule =>
                 dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
             );
+        } else if (isRejected) {
+            dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS }));
         }
         if (isQuality) {
             dispatch(getData({ module: "controlResultDetail", options: { recordPerPage: 0 } }));
@@ -497,6 +507,11 @@ export const LISResultDetailPage = () => {
     const request = requests.find(item => item.id === result?.testRequestId);
     const sample = samples.find(item => item.id === result?.sampleId
         || (result?.sampleNo && item.sampleNo === result.sampleNo));
+    const linkedTestResult = isRejected
+        ? testResults.find(item => item.sampleId === result?.id
+            || (result?.sampleNo && item.sampleNo === result.sampleNo))
+        : null;
+    const rejectedSampleDetails = getRejectedSampleDetails(result, linkedTestResult);
     const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
     const test = tests.find(item => item.id === testId);
     const departmentName = getResultDepartment(result, request, sample, test, departments);
@@ -583,8 +598,9 @@ export const LISResultDetailPage = () => {
             if (!sample?.id) {
                 throw new Error("Unable to find the sample associated with this result.");
             }
-            const technicianUpdate = buildTechnicianApprovalUpdate(reviewer);
-            const sampleRejectionUpdate = buildTechnicianSampleRejectionUpdate(reviewNote);
+            const rejectedAt = new Date();
+            const technicianUpdate = buildTechnicianApprovalUpdate(reviewer, rejectedAt);
+            const sampleRejectionUpdate = buildTechnicianSampleRejectionUpdate(reviewer, reviewNote, rejectedAt);
 
             await dispatch(editData({
                 module: "sample",
@@ -596,6 +612,8 @@ export const LISResultDetailPage = () => {
                     ...result,
                     ...technicianUpdate,
                     status: "Rejected",
+                    rejectedBy: reviewer,
+                    rejectedDate: rejectedAt.toISOString(),
                     technicianNote: reviewNote,
                 },
             })).unwrap();
@@ -732,11 +750,11 @@ export const LISResultDetailPage = () => {
                                             <DetailValue label="Specimen" value={specimenName} />
                                             <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
                                             <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
-                                            <DetailValue label="Report Date & Time" value={result.resultDate} />
-                                            <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
-                                            {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
-                                            {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
-                                            {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
+                                            <DetailValue label="Report Date & Time" value={rejectedSampleDetails.reportDate} />
+                                            <DetailValue label="Technician" value={rejectedSampleDetails.technician} />
+                                            {isRejected && <DetailValue label="Rejection Reason" value={rejectedSampleDetails.rejectionReason} />}
+                                            {isRejected && <DetailValue label="Rejected By" value={rejectedSampleDetails.rejectedBy} />}
+                                            {isRejected && <DetailValue label="Rejected On" value={rejectedSampleDetails.rejectedOn} />}
                                         </>
                                     )
                                 )}
