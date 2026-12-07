@@ -155,4 +155,10 @@ describe("technician approval queue", () => {
         expect(workflowPages["/approvedsamples"].fields).toContainEqual(["testName", "Test"]);
         expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
     });
+
+    it("shows a test name on the doctor approvals list", () => {
+        expect(workflowPages["/doctorapprovals"].fields).toContainEqual(["testName", "Test"]);
+        expect(workflowPages["/doctorapprovals"].fields).not.toContainEqual(["authorizedBy", "Authorized By"]);
+        expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
+    });
 });

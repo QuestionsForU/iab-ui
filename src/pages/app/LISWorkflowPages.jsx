@@ -479,7 +479,7 @@ export const LISResultDetailPage = () => {
             ["sample", "hisTest", "specimen"].forEach(relatedModule =>
                 dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
             );
-        } else if (isApproved) {
+        } else if (isApproved || isDoctorApproval) {
             ["sample", "hisTest", "department"].forEach(relatedModule =>
                 dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
             );
@@ -490,7 +490,7 @@ export const LISResultDetailPage = () => {
             dispatch(getData({ module: "testResultDetail", options: { recordPerPage: 0 } }));
             dispatch(getData({ module: "testRequest", options: { recordPerPage: 0 } }));
         }
-    }, [dispatch, isApproved, isQuality, isRejected, isTechnicianApproval, module]);
+    }, [dispatch, isApproved, isDoctorApproval, isQuality, isRejected, isTechnicianApproval, module]);
 
     const patient = patients.find(item => item.id === result?.patientId);
     const request = requests.find(item => item.id === result?.testRequestId);
