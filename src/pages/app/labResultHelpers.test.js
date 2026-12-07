@@ -1,6 +1,7 @@
 import {
     getParameterRange,
     getReferenceRangeLabel,
+    getResultDepartment,
     getResultFlag,
     getSampleSpecimenName,
 } from "./labResultHelpers";
@@ -22,6 +23,30 @@ describe("lab result parameter metadata", () => {
             { specimenId: "sp1" },
             specimens
         )).toBe("Plasma");
+    });
+
+    it("resolves department from the linked sample's test and department code", () => {
+        expect(getResultDepartment(
+            {},
+            {},
+            { testId: "t1", department: "HEM" },
+            { id: "t1", departmentCode: "HEM" },
+            [{ id: "d1", departmentCode: "HEM", departmentName: "Hematology" }]
+        )).toBe("Hematology");
+        expect(getResultDepartment(
+            {},
+            { departmentName: "Biochemistry" },
+            {},
+            {},
+            []
+        )).toBe("Biochemistry");
+        expect(getResultDepartment(
+            { department: {} },
+            {},
+            {},
+            {},
+            [{ id: "d1", departmentName: "Hematology" }]
+        )).toBe("");
     });
 
     it("selects the range matching the patient's gender and age", () => {

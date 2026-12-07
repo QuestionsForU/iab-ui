@@ -39,6 +39,55 @@ export const getSampleSpecimenName = (sample, request, test, specimens) => {
     return specimen?.specimenName || request?.specimenName || test?.specimenName || "";
 };
 
+export const getResultDepartment = (result, request, sample, test, departments = []) => {
+    const namedDepartment = [
+        result?.departmentName,
+        request?.departmentName,
+        sample?.departmentName,
+        test?.departmentName,
+    ].find(value => value);
+    if (namedDepartment) {
+        return namedDepartment;
+    }
+
+    const departmentReferences = [
+        result?.department,
+        result?.departmentId,
+        result?.departmentCode,
+        request?.department,
+        request?.departmentId,
+        request?.departmentCode,
+        sample?.department,
+        sample?.departmentId,
+        sample?.departmentCode,
+        test?.departmentCode,
+    ].filter(value => value !== undefined && value !== null && value !== "");
+    const department = departments.find(item => departmentReferences.some(reference => {
+        const referenceId = typeof reference === "object"
+            ? reference.departmentCode || reference.id
+            : reference;
+        if (referenceId === undefined || referenceId === null || referenceId === "") {
+            return false;
+        }
+        return [item.id, item.departmentCode]
+            .some(departmentId => departmentId !== undefined
+                && departmentId !== null
+                && String(referenceId) === String(departmentId));
+    }));
+    if (department?.departmentName) {
+        return department.departmentName;
+    }
+
+    const directDepartment = departmentReferences.find(value =>
+        typeof value === "string" || typeof value === "number"
+    );
+    if (directDepartment) {
+        return directDepartment;
+    }
+    const objectDepartment = departmentReferences.find(value => typeof value === "object");
+    return objectDepartment?.departmentName || objectDepartment?.name || objectDepartment?.text || "";
+};
+
 export const getParameterRange = (parameter, ranges, patient) => {
     if (!parameter?.id) {
         return null;

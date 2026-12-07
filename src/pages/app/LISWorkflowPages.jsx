@@ -16,7 +16,7 @@ import {
     reportRoutes,
     workflowPages,
 } from "./LISWorkflowDefinitions";
-import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
+import { getParameterRange, getReferenceRangeLabel, getResultDepartment, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
 
@@ -466,6 +466,7 @@ export const LISResultDetailPage = () => {
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
     const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
     const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
+    const departments = useSelector(state => state.api.department?.items || EMPTY_ITEMS);
     const controlDetails = useSelector(state => state.api.controlResultDetail?.items || EMPTY_ITEMS);
     const result = dataSet?.items?.find(item => item.id === id);
 
@@ -478,6 +479,10 @@ export const LISResultDetailPage = () => {
             ["sample", "hisTest", "specimen"].forEach(relatedModule =>
                 dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
             );
+        } else if (isApproved) {
+            ["sample", "hisTest", "department"].forEach(relatedModule =>
+                dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
+            );
         }
         if (isQuality) {
             dispatch(getData({ module: "controlResultDetail", options: { recordPerPage: 0 } }));
@@ -485,7 +490,7 @@ export const LISResultDetailPage = () => {
             dispatch(getData({ module: "testResultDetail", options: { recordPerPage: 0 } }));
             dispatch(getData({ module: "testRequest", options: { recordPerPage: 0 } }));
         }
-    }, [dispatch, isQuality, isRejected, isTechnicianApproval, module]);
+    }, [dispatch, isApproved, isQuality, isRejected, isTechnicianApproval, module]);
 
     const patient = patients.find(item => item.id === result?.patientId);
     const request = requests.find(item => item.id === result?.testRequestId);
@@ -493,6 +498,7 @@ export const LISResultDetailPage = () => {
         || (result?.sampleNo && item.sampleNo === result.sampleNo));
     const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
     const test = tests.find(item => item.id === testId);
+    const departmentName = getResultDepartment(result, request, sample, test, departments);
     const specimenName = getSampleSpecimenName(sample, request, test, specimens)
         || result?.specimenName
         || result?.specimenCode;
@@ -708,7 +714,7 @@ export const LISResultDetailPage = () => {
                                             <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
                                             <DetailValue label="Age" value={patient?.age || result.age} />
                                             <DetailValue label="Gender" value={patient?.gender || result.gender} />
-                                            <DetailValue label="Department" value={result.department || request?.department} />
+                                            <DetailValue label="Department" value={departmentName} />
                                             <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
                                             <DetailValue label="Specimen" value={specimenName} />
                                             <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
