@@ -7,16 +7,26 @@ import { formatDateValue } from "../common/dateFormatting";
 import {
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
     radiologyPaths,
     reportRoutes,
     workflowPages,
 } from "./LISWorkflowDefinitions";
-import { getParameterRange, getReferenceRangeLabel, getResultFlag, getSampleSpecimenName } from "./labResultHelpers";
+import {
+    getParameterRange,
+    getReferenceRangeLabel,
+    getRejectedSampleDetails,
+    getResultDepartment,
+    getResultFlag,
+    getSampleSpecimenName,
+} from "./labResultHelpers";
 import { missingCollectionSamples } from "./saleInvoiceBilling";
 
 
@@ -306,13 +316,21 @@ export const LISWorkflowPage = () => {
     const dataSet = useSelector(state => state.api[config.module]);
     const invoices = useSelector(state => state.api.saleInvoice);
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
     const [search, setSearch] = useState("");
     const reconciling = useRef(false);
 
     useEffect(() => {
         dispatch(getData({
             module: config.module,
-            options: { recordPerPage: 0, search: "", searchCondition: null, searchMode: null, searchFields: null },
+            options: {
+                recordPerPage: 0,
+                search: "",
+                searchCondition: null,
+                searchMode: null,
+                searchFields: null,
+                filters: null,
+            },
         }));
         if (config.sampleWorkflow === "collection") {
             dispatch(getData({
@@ -322,6 +340,9 @@ export const LISWorkflowPage = () => {
         }
         if (config.queue === "technician-approval") {
             dispatch(getData({ module: "sample", options: ALL_RECORDS_OPTIONS }));
+        }
+        if (config.queue === "rejected") {
+            dispatch(getData({ module: "specimen", options: ALL_RECORDS_OPTIONS }));
         }
     }, [config.module, config.queue, config.sampleWorkflow, dispatch]);
 
@@ -350,9 +371,20 @@ export const LISWorkflowPage = () => {
     const rows = useMemo(() => {
         const items = (dataSet?.items || [])
             .filter(item => matchesQueue(item, config.queue))
-            .map(item => config.queue === "technician-approval"
-                ? enrichTechnicianApprovalResult(item, samples)
-                : item);
+            .map(item => {
+                if (config.queue === "technician-approval") {
+                    return enrichTechnicianApprovalResult(item, samples);
+                }
+                if (config.queue === "rejected") {
+                    return {
+                        ...item,
+                        specimenName: getSampleSpecimenName(item, null, null, specimens)
+                            || item.specimenCode
+                            || item.specimenId,
+                    };
+                }
+                return item;
+            });
         const term = search.trim().toLowerCase();
         if (!term) {
             return items;
@@ -360,7 +392,7 @@ export const LISWorkflowPage = () => {
         return items.filter(item => config.fields.some(([field]) =>
             String(getItemLabel(item, field)).toLowerCase().includes(term)
         ));
-    }, [config.fields, config.queue, dataSet?.items, samples, search]);
+    }, [config.fields, config.queue, dataSet?.items, samples, search, specimens]);
     const detailPath = config.detailPath || `/${config.module}s`;
 
     if (config.sampleWorkflow) {
@@ -444,6 +476,7 @@ export const LISResultDetailPage = () => {
     const location = useLocation();
     const { id } = useParams();
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isQuality = location.pathname.startsWith("/quality-controls/");
     const isRejected = location.pathname.startsWith("/rejected-samples/");
@@ -457,8 +490,10 @@ export const LISResultDetailPage = () => {
     const patients = useSelector(state => state.api.patient?.items || EMPTY_ITEMS);
     const requests = useSelector(state => state.api.testRequest?.items || EMPTY_ITEMS);
     const samples = useSelector(state => state.api.sample?.items || EMPTY_ITEMS);
+    const testResults = useSelector(state => state.api.testResult?.items || EMPTY_ITEMS);
     const tests = useSelector(state => state.api.hisTest?.items || EMPTY_ITEMS);
     const specimens = useSelector(state => state.api.specimen?.items || EMPTY_ITEMS);
+    const departments = useSelector(state => state.api.department?.items || EMPTY_ITEMS);
     const controlDetails = useSelector(state => state.api.controlResultDetail?.items || EMPTY_ITEMS);
     const result = dataSet?.items?.find(item => item.id === id);
 
@@ -471,6 +506,12 @@ export const LISResultDetailPage = () => {
             ["sample", "hisTest", "specimen"].forEach(relatedModule =>
                 dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
             );
+        } else if (isApproved || isDoctorApproval) {
+            ["sample", "hisTest", "department"].forEach(relatedModule =>
+                dispatch(getData({ module: relatedModule, options: ALL_RECORDS_OPTIONS }))
+            );
+        } else if (isRejected) {
+            dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS }));
         }
         if (isQuality) {
             dispatch(getData({ module: "controlResultDetail", options: { recordPerPage: 0 } }));
@@ -478,14 +519,20 @@ export const LISResultDetailPage = () => {
             dispatch(getData({ module: "testResultDetail", options: { recordPerPage: 0 } }));
             dispatch(getData({ module: "testRequest", options: { recordPerPage: 0 } }));
         }
-    }, [dispatch, isQuality, isRejected, isTechnicianApproval, module]);
+    }, [dispatch, isApproved, isDoctorApproval, isQuality, isRejected, isTechnicianApproval, module]);
 
     const patient = patients.find(item => item.id === result?.patientId);
     const request = requests.find(item => item.id === result?.testRequestId);
     const sample = samples.find(item => item.id === result?.sampleId
         || (result?.sampleNo && item.sampleNo === result.sampleNo));
+    const linkedTestResult = isRejected
+        ? testResults.find(item => item.sampleId === result?.id
+            || (result?.sampleNo && item.sampleNo === result.sampleNo))
+        : null;
+    const rejectedSampleDetails = getRejectedSampleDetails(result, linkedTestResult);
     const testId = sample?.testId || sample?.lisTestId || request?.lisTestId || request?.testId;
     const test = tests.find(item => item.id === testId);
+    const departmentName = getResultDepartment(result, request, sample, test, departments);
     const specimenName = getSampleSpecimenName(sample, request, test, specimens)
         || result?.specimenName
         || result?.specimenCode;
@@ -566,17 +613,32 @@ export const LISResultDetailPage = () => {
         setApprovalMessage("");
         setSavingAction("reject");
         try {
+            if (!sample?.id) {
+                throw new Error("Unable to find the sample associated with this result.");
+            }
+            const rejectedAt = new Date();
+            const technicianUpdate = buildTechnicianApprovalUpdate(reviewer, rejectedAt);
+            const sampleRejectionUpdate = buildTechnicianSampleRejectionUpdate(reviewer, reviewNote, rejectedAt);
+
+            await dispatch(editData({
+                module: "sample",
+                data: { ...sample, ...sampleRejectionUpdate },
+            })).unwrap();
             await dispatch(editData({
                 module: "testResult",
                 data: {
                     ...result,
-                    ...buildTechnicianApprovalUpdate(reviewer),
+                    ...technicianUpdate,
                     status: "Rejected",
+                    rejectedBy: reviewer,
+                    rejectedDate: rejectedAt.toISOString(),
                     technicianNote: reviewNote,
                 },
             })).unwrap();
-            await dispatch(getData({ module: "testResult", options: ALL_RECORDS_OPTIONS })).unwrap();
-            setApprovalMessage("Result rejected and removed from Technician Approval.");
+            await Promise.all(["sample", "testResult"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            setApprovalMessage("Sample rejected and moved to Rejected Samples.");
         } catch (error) {
             setApprovalError(error.message || "Unable to reject this result.");
         } finally {
@@ -628,6 +690,37 @@ export const LISResultDetailPage = () => {
             setApprovalMessage("Result rejected and removed from Doctor Approval.");
         } catch (error) {
             setApprovalError(error.message || "Unable to reject this result.");
+        } finally {
+            setSavingAction("");
+        }
+    };
+    const reRunSample = async () => {
+        if (!isRejected || !result || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("rerun");
+        try {
+            await dispatch(editData({
+                module: "sample",
+                data: { ...result, ...buildSampleReRunUpdate() },
+            })).unwrap();
+
+            if (linkedTestResult?.id) {
+                await dispatch(editData({
+                    module: "testResult",
+                    data: { ...linkedTestResult, ...buildResultReRunUpdate() },
+                })).unwrap();
+            }
+
+            await Promise.all(["sample", "testResult"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            navigate("/samples");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to re-run this sample.");
         } finally {
             setSavingAction("");
         }
@@ -701,16 +794,16 @@ export const LISResultDetailPage = () => {
                                             <DetailValue label="Patient Name" value={patient?.name || result.patientName} />
                                             <DetailValue label="Age" value={patient?.age || result.age} />
                                             <DetailValue label="Gender" value={patient?.gender || result.gender} />
-                                            <DetailValue label="Department" value={result.department || request?.department} />
+                                            <DetailValue label="Department" value={departmentName} />
                                             <DetailValue label="Test Name" value={result.hisTestName || result.hisTestCode || request?.hisTestName} />
                                             <DetailValue label="Specimen" value={specimenName} />
                                             <DetailValue label="Barcode" value={result.barcode || result.sampleNo} />
                                             <DetailValue label="Sample Collection Date" value={result.sampleCollectionDate} />
-                                            <DetailValue label="Report Date & Time" value={result.resultDate} />
-                                            <DetailValue label="Technician" value={result.reviewedBy || result.technicianName} />
-                                            {isRejected && <DetailValue label="Rejection Reason" value={result.rejectionReason || result.rejectionReasonId} />}
-                                            {isRejected && <DetailValue label="Rejected By" value={result.rejectedBy} />}
-                                            {isRejected && <DetailValue label="Rejected On" value={result.rejectedOn} />}
+                                            <DetailValue label="Report Date & Time" value={rejectedSampleDetails.reportDate} />
+                                            <DetailValue label="Technician" value={rejectedSampleDetails.technician} />
+                                            {isRejected && <DetailValue label="Rejection Reason" value={rejectedSampleDetails.rejectionReason} />}
+                                            {isRejected && <DetailValue label="Rejected By" value={rejectedSampleDetails.rejectedBy} />}
+                                            {isRejected && <DetailValue label="Rejected On" value={rejectedSampleDetails.rejectedOn} />}
                                         </>
                                     )
                                 )}
@@ -780,7 +873,9 @@ export const LISResultDetailPage = () => {
                                     {savingAction === "doctor-reject" ? "Rejecting..." : "Reject"}
                                 </Button>
                             </>}
-                            {isRejected && <Button variant="primary" disabled>Re-Run Sample</Button>}
+                            {isRejected && <Button variant="primary" disabled={savingAction === "rerun"} onClick={reRunSample}>
+                                {savingAction === "rerun" ? "Re-running..." : "Re-Run Sample"}
+                            </Button>}
                         </div>
                         {approvalError && <Alert variant="danger" className="mt-3 mb-0">{approvalError}</Alert>}
                         {approvalMessage && <Alert variant="success" className="mt-3 mb-0">{approvalMessage}</Alert>}
@@ -1285,7 +1380,12 @@ export const LabResultEntryPage = () => {
             })).unwrap();
             await dispatch(editData({
                 module: "sample",
-                data: { ...sample, status: "ReportGenerated" },
+                data: {
+                    ...sample,
+                    status: "ReportGenerated",
+                    receivingStatus: "Received",
+                    ...(sample.sampleReceivedDate ? { sampleReceivedDate: sample.sampleReceivedDate } : {}),
+                },
             })).unwrap();
 
             await Promise.all(["testResult", "testResultDetail"].map(module =>

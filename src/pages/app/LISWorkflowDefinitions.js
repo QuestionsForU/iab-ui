@@ -98,7 +98,7 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
             ["resultDate", "Result Date"],
             ["authorizedBy", "Authorized By"],
         ],
@@ -113,9 +113,9 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
+            ["sampleCollectionDate", "Collection Date"],
             ["resultDate", "Result Date"],
-            ["authorizedBy", "Authorized By"],
         ],
         queue: "doctor-approval",
         detailPath: "/doctor-samples",
@@ -128,7 +128,7 @@ const workflowPages = {
         fields: [
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
-            ["hisTestCode", "Test"],
+            ["testName", "Test"],
             ["resultDate", "Result Date"],
             ["authorizedBy", "Authorized By"],
         ],
@@ -144,7 +144,7 @@ const workflowPages = {
             ["sampleNo", "Sample No."],
             ["patientName", "Patient"],
             ["barcode", "Barcode"],
-            ["specimenId", "Specimen"],
+            ["specimenName", "Specimen"],
             ["status", "Status"],
         ],
         queue: "rejected",
@@ -248,6 +248,27 @@ const buildSampleWorkflowUpdate = ({ action, isCollection, actionDateTime, remar
     };
 };
 
+const buildSampleReRunUpdate = () => ({
+    status: "Received",
+    receivingStatus: "Received",
+    rejectionRemarks: "",
+    rejectionReason: "",
+    rejectedBy: "",
+    rejectedDate: "",
+});
+
+const buildResultReRunUpdate = () => ({
+    status: "ReportGenerated",
+    reviewedBy: "",
+    reviewDate: "",
+    authorizedBy: "",
+    authorizationDate: "",
+    rejectedBy: "",
+    rejectedDate: "",
+    technicianNote: "",
+    doctorNote: "",
+});
+
 const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
     const reviewerName = String(reviewer || "").trim();
     if (!reviewerName) {
@@ -258,6 +279,20 @@ const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
         status: "Reviewed",
         reviewedBy: reviewerName,
         reviewDate: reviewedAt.toISOString(),
+    };
+};
+
+const buildTechnicianSampleRejectionUpdate = (reviewer, remarks = "", rejectedAt = new Date()) => {
+    const reviewerName = String(reviewer || "").trim();
+    if (!reviewerName) {
+        throw new Error("Unable to identify the technician rejecting this sample.");
+    }
+
+    return {
+        status: "Rejected",
+        rejectionRemarks: String(remarks).trim(),
+        rejectedBy: reviewerName,
+        rejectedDate: rejectedAt.toISOString(),
     };
 };
 
@@ -355,8 +390,11 @@ const reportRoutes = {
 export {
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,

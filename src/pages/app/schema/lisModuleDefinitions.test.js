@@ -85,6 +85,10 @@ describe("LIS master forms from the bug list", () => {
         expect(definition("sample").fields.find(field => field.field === "sampleCollectionDate").text).toBe("Collection Date");
     });
 
+    it("renders every sample form field at half width", () => {
+        expect(definition("sample").fields.every(field => field.width === 6)).toBe(true);
+    });
+
     it("renders numeric sale invoice status fields as text labels", () => {
         const saleInvoice = definition("saleInvoice");
         const invoiceStatus = saleInvoice.fields.find(field => field.field === "invoiceStatus");
@@ -96,5 +100,11 @@ describe("LIS master forms from the bug list", () => {
 
     it("shows all recent sample records", () => {
         expect(definition("sample").filters).toBeUndefined();
+    });
+
+    it("shows only received samples in Recent Samples", () => {
+        expect(definition("sample").filters).toEqual([
+            { name: "receivingStatus", value: "Received" }
+        ]);
     });
 });

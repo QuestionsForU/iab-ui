@@ -163,6 +163,7 @@ export const lisModuleDefinitions = [
         displayField: "sampleNo",
         adding: false,
         routePaths: ["/samples"],
+        filters: [{ name: "receivingStatus", value: "Received" }],
         fields: [
             text("sampleNo", "Sample No", true),
             relation("testRequestId", "Test Request", "testRequest", "sampleNo"),
@@ -181,7 +182,7 @@ export const lisModuleDefinitions = [
             relation("rejectionReasonId", "Rejection Reason", "lookupMaster", "name"),
             longText("rejectionRemarks", "Rejection Remarks"),
             choice("status", "Sample Status", ["Pending", "Collected", "Received", "Rejected", "Processing", "Result Entered", "ReportGenerated", "Completed"]),
-        ],
+        ].map(field => ({ ...field, width: 6 })),
         listFields: ["sampleNo", "patientId", "testName", "specimenId", "sampleCollectionDate"],
     },
     {

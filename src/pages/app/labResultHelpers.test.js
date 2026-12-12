@@ -1,6 +1,8 @@
 import {
     getParameterRange,
     getReferenceRangeLabel,
+    getRejectedSampleDetails,
+    getResultDepartment,
     getResultFlag,
     getSampleSpecimenName,
 } from "./labResultHelpers";
@@ -22,6 +24,50 @@ describe("lab result parameter metadata", () => {
             { specimenId: "sp1" },
             specimens
         )).toBe("Plasma");
+    });
+
+    it("resolves department from the linked sample's test and department code", () => {
+        expect(getResultDepartment(
+            {},
+            {},
+            { testId: "t1", department: "HEM" },
+            { id: "t1", departmentCode: "HEM" },
+            [{ id: "d1", departmentCode: "HEM", departmentName: "Hematology" }]
+        )).toBe("Hematology");
+        expect(getResultDepartment(
+            {},
+            { departmentName: "Biochemistry" },
+            {},
+            {},
+            []
+        )).toBe("Biochemistry");
+        expect(getResultDepartment(
+            { department: {} },
+            {},
+            {},
+            {},
+            [{ id: "d1", departmentName: "Hematology" }]
+        )).toBe("");
+    });
+
+    it("fills rejected sample details from its linked test result", () => {
+        expect(getRejectedSampleDetails(
+            { id: "s1", rejectionRemarks: "Sample issue" },
+            {
+                sampleId: "s1",
+                status: "Rejected",
+                resultDate: "2026-12-01T10:00:00.000Z",
+                reviewedBy: "tech@example.com",
+                reviewDate: "2026-12-01T10:30:00.000Z",
+                technicianNote: "Sample issue",
+            }
+        )).toEqual({
+            reportDate: "2026-12-01T10:00:00.000Z",
+            technician: "tech@example.com",
+            rejectionReason: "Sample issue",
+            rejectedBy: "tech@example.com",
+            rejectedOn: "2026-12-01T10:30:00.000Z",
+        });
     });
 
     it("selects the range matching the patient's gender and age", () => {

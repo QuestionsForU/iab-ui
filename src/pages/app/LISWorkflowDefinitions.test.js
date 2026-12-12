@@ -1,15 +1,31 @@
+import { isRecentReceivedSample } from "../common/listSearch";
 import {
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
+    buildTechnicianSampleRejectionUpdate,
     enrichTechnicianApprovalResult,
     getItemLabel,
     matchesQueue,
     workflowPages,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
 } from "./LISWorkflowDefinitions";
 
 describe("technician approval queue", () => {
+    it("removes result-entered and later samples from Recent Samples", () => {
+        const received = {
+            receivingStatus: "Received",
+            sampleReceivedDate: "2026-12-06T10:00:00.000Z",
+            status: "Received",
+        };
+
+        expect(isRecentReceivedSample(received)).toBe(true);
+        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed", "Rejected"]
+            .forEach(status => expect(isRecentReceivedSample({ ...received, status })).toBe(false));
+    });
+
     it("includes generated reports and excludes drafts", () => {
         expect(matchesQueue({ status: "ReportGenerated" }, "technician-approval")).toBe(true);
         expect(matchesQueue({ status: "Result Entered" }, "technician-approval")).toBe(true);
@@ -78,6 +94,25 @@ describe("technician approval queue", () => {
         }, "doctor-approval")).toBe(false);
     });
 
+    it("moves a technician-rejected sample to the rejected queue", () => {
+        const rejectedSample = {
+            id: "s1",
+            ...buildTechnicianSampleRejectionUpdate(
+                "tech@example.com",
+                "  Invalid sample  ",
+                new Date("2026-11-29T03:45:00.000Z")
+            ),
+        };
+
+        expect(rejectedSample).toMatchObject({
+            status: "Rejected",
+            rejectionRemarks: "Invalid sample",
+            rejectedBy: "tech@example.com",
+            rejectedDate: "2026-11-29T03:45:00.000Z",
+        });
+        expect(matchesQueue(rejectedSample, "rejected")).toBe(true);
+    });
+
     it("moves an authorized result from doctor approval to approved samples", () => {
         const update = buildDoctorAuthorizationUpdate(
             "doctor@example.com",
@@ -136,5 +171,45 @@ describe("technician approval queue", () => {
             ["sampleCollectionDate", "Collection Date"],
             ["resultDate", "Result Date"],
         ]);
+    });
+
+    it("shows a test name on the approved samples list", () => {
+        expect(workflowPages["/approvedsamples"].fields).toContainEqual(["testName", "Test"]);
+        expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
+    });
+
+    it("shows a test name on the doctor approvals list", () => {
+        expect(workflowPages["/doctorapprovals"].fields).toContainEqual(["testName", "Test"]);
+        expect(workflowPages["/doctorapprovals"].fields).toContainEqual(["sampleCollectionDate", "Collection Date"]);
+        expect(workflowPages["/doctorapprovals"].fields).not.toContainEqual(["authorizedBy", "Authorized By"]);
+        expect(getItemLabel({ hisTestName: "Creatinine, Serum" }, "testName")).toBe("Creatinine, Serum");
+    });
+
+    it("shows specimen name on the rejected samples list", () => {
+        expect(workflowPages["/rejectedsamples"].fields).toContainEqual(["specimenName", "Specimen"]);
+    });
+
+    it("re-runs a rejected sample back into Recent Samples", () => {
+        const rerunSample = {
+            receivingStatus: "Received",
+            sampleReceivedDate: "2026-12-06T10:00:00.000Z",
+            status: "Rejected",
+            ...buildSampleReRunUpdate(),
+        };
+
+        expect(rerunSample).toMatchObject({
+            status: "Received",
+            receivingStatus: "Received",
+            rejectionRemarks: "",
+            rejectedBy: "",
+        });
+        expect(isRecentReceivedSample(rerunSample)).toBe(true);
+
+        expect(buildResultReRunUpdate()).toMatchObject({
+            status: "ReportGenerated",
+            reviewedBy: "",
+            authorizedBy: "",
+            rejectedBy: "",
+        });
     });
 });

@@ -1,4 +1,4 @@
-import { filterByExactFields, filterBySearch, getSampleSpecimenId, sortRecords } from "./listSearch";
+import { filterByExactFields, filterBySearch, getSampleSpecimenId, isRecentReceivedSample, sortRecords } from "./listSearch";
 import { Navigate } from "react-router-dom";
 import { buildLisListSchema, LISModuleRoutes, lisListSearchInventory } from "../app/schema/LISModules";
 import { patientListSchema } from "../app/schema/Patients";
@@ -53,6 +53,18 @@ describe("list search", () => {
             hisParameter: [{ id: "p1", hisParamDescription: "Hemoglobin" }],
         });
         expect(matched).toHaveLength(1);
+    });
+
+    it("keeps only active received samples in Recent Samples", () => {
+        const recentSample = {
+            receivingStatus: "Received",
+            sampleReceivedDate: "2026-12-06T10:00:00.000Z",
+            status: "Received",
+        };
+
+        expect(isRecentReceivedSample(recentSample)).toBe(true);
+        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed", "Rejected"]
+            .forEach(status => expect(isRecentReceivedSample({ ...recentSample, status })).toBe(false));
     });
 });
 

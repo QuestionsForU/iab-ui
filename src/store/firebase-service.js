@@ -3,7 +3,7 @@ import { db, auth } from "./firebase";
 import { collection, addDoc, updateDoc, doc, getDoc, getDocs, query, where, limit, orderBy, and, or, getCountFromServer, runTransaction, setDoc } from "firebase/firestore";
 import { findDuplicate, normalizeName, validateTestRate } from "../pages/app/masterValidation";
 import { isCancelledInvoice, isConfirmedInvoice, missingCollectionSamples, prepareSaleInvoice, sampleDocumentId } from "../pages/app/saleInvoiceBilling";
-import { filterByExactFields, filterBySearch, sortRecords } from "../pages/common/listSearch";
+import { filterByExactFields, filterBySearch, isRecentReceivedSample, sortRecords } from "../pages/common/listSearch";
 
 const application = 'DUMMY';
 const api = {};
@@ -373,6 +373,32 @@ api.getData = async (action) => {
     }
 
 
+    if (option.module === "sample") {
+        const baseQuery = query(dataRef, where("application", "==", application));
+        const querySnapshot = await getDocs(baseQuery);
+        let records = querySnapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
+        records = filterByExactFields(records, (option.filters || []).map(({ name, value }) => ({
+            field: name,
+            value,
+        })));
+        if ((option.filters || []).some(({ name, value }) => name === "receivingStatus" && value === "Received")) {
+            records = records.filter(item => isRecentReceivedSample(item));
+        }
+        const term = String(option.search || "").trim();
+        if (term) {
+            const relatedByModule = {};
+            const relatedModules = [...new Set((option.searchFields || []).map(field => field.lookup?.module).filter(Boolean))];
+            for (const relatedModule of relatedModules) {
+                relatedByModule[relatedModule] = await readModuleRecords(relatedModule);
+            }
+            records = filterBySearch(records, term, option.searchFields || [], relatedByModule);
+        }
+        records = sortRecords(records, option.sortColumnName, option.sortDirection);
+        const totalRecords = records.length;
+        const pageSize = option.recordPerPage === 0 ? totalRecords : Number(option.recordPerPage) || totalRecords;
+        return { data: { items: records.slice(0, pageSize), totalRecords }, option };
+    }
+
     if (option.searchMode === "contains") {
         const baseQuery = query(dataRef, where("application", "==", application));
         const querySnapshot = await getDocs(baseQuery);
@@ -381,6 +407,9 @@ api.getData = async (action) => {
             field: name,
             value,
         })));
+        if ((option.filters || []).some(({ name, value }) => name === "receivingStatus" && value === "Received")) {
+            records = records.filter(item => isRecentReceivedSample(item));
+        }
         const term = String(option.search || "").trim();
         if (term) {
             const relatedByModule = {};
