@@ -13,6 +13,8 @@ import {
     matchesQueue,
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
     radiologyPaths,
     reportRoutes,
     workflowPages,
@@ -474,6 +476,7 @@ export const LISResultDetailPage = () => {
     const location = useLocation();
     const { id } = useParams();
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const loggedInUser = useSelector(state => state.api.loggedInUser);
     const isQuality = location.pathname.startsWith("/quality-controls/");
     const isRejected = location.pathname.startsWith("/rejected-samples/");
@@ -691,6 +694,37 @@ export const LISResultDetailPage = () => {
             setSavingAction("");
         }
     };
+    const reRunSample = async () => {
+        if (!isRejected || !result || approvalSaving) {
+            return;
+        }
+
+        setApprovalError("");
+        setApprovalMessage("");
+        setSavingAction("rerun");
+        try {
+            await dispatch(editData({
+                module: "sample",
+                data: { ...result, ...buildSampleReRunUpdate() },
+            })).unwrap();
+
+            if (linkedTestResult?.id) {
+                await dispatch(editData({
+                    module: "testResult",
+                    data: { ...linkedTestResult, ...buildResultReRunUpdate() },
+                })).unwrap();
+            }
+
+            await Promise.all(["sample", "testResult"].map(module =>
+                dispatch(getData({ module, options: ALL_RECORDS_OPTIONS })).unwrap()
+            ));
+            navigate("/samples");
+        } catch (error) {
+            setApprovalError(error.message || "Unable to re-run this sample.");
+        } finally {
+            setSavingAction("");
+        }
+    };
     const backPath = isQuality
         ? "/quality-controls"
         : isRejected
@@ -839,7 +873,9 @@ export const LISResultDetailPage = () => {
                                     {savingAction === "doctor-reject" ? "Rejecting..." : "Reject"}
                                 </Button>
                             </>}
-                            {isRejected && <Button variant="primary" disabled>Re-Run Sample</Button>}
+                            {isRejected && <Button variant="primary" disabled={savingAction === "rerun"} onClick={reRunSample}>
+                                {savingAction === "rerun" ? "Re-running..." : "Re-Run Sample"}
+                            </Button>}
                         </div>
                         {approvalError && <Alert variant="danger" className="mt-3 mb-0">{approvalError}</Alert>}
                         {approvalMessage && <Alert variant="success" className="mt-3 mb-0">{approvalMessage}</Alert>}

@@ -63,7 +63,7 @@ describe("list search", () => {
         };
 
         expect(isRecentReceivedSample(recentSample)).toBe(true);
-        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed"]
+        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed", "Rejected"]
             .forEach(status => expect(isRecentReceivedSample({ ...recentSample, status })).toBe(false));
     });
 });

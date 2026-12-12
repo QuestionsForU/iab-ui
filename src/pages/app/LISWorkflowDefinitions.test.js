@@ -9,6 +9,8 @@ import {
     getItemLabel,
     matchesQueue,
     workflowPages,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
 } from "./LISWorkflowDefinitions";
 
 describe("technician approval queue", () => {
@@ -20,7 +22,7 @@ describe("technician approval queue", () => {
         };
 
         expect(isRecentReceivedSample(received)).toBe(true);
-        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed"]
+        ["Result Entered", "ReportGenerated", "Reviewed", "Authorized", "Completed", "Rejected"]
             .forEach(status => expect(isRecentReceivedSample({ ...received, status })).toBe(false));
     });
 
@@ -185,5 +187,29 @@ describe("technician approval queue", () => {
 
     it("shows specimen name on the rejected samples list", () => {
         expect(workflowPages["/rejectedsamples"].fields).toContainEqual(["specimenName", "Specimen"]);
+    });
+
+    it("re-runs a rejected sample back into Recent Samples", () => {
+        const rerunSample = {
+            receivingStatus: "Received",
+            sampleReceivedDate: "2026-12-06T10:00:00.000Z",
+            status: "Rejected",
+            ...buildSampleReRunUpdate(),
+        };
+
+        expect(rerunSample).toMatchObject({
+            status: "Received",
+            receivingStatus: "Received",
+            rejectionRemarks: "",
+            rejectedBy: "",
+        });
+        expect(isRecentReceivedSample(rerunSample)).toBe(true);
+
+        expect(buildResultReRunUpdate()).toMatchObject({
+            status: "ReportGenerated",
+            reviewedBy: "",
+            authorizedBy: "",
+            rejectedBy: "",
+        });
     });
 });

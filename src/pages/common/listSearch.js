@@ -55,7 +55,7 @@ const getSampleSpecimenId = (sample, tests = []) =>
 const isRecentReceivedSample = (sample) => {
     const receivingStatus = normalize(sample?.receivingStatus);
     const status = normalize(sample?.status);
-    const processedStatuses = ["result entered", "reportgenerated", "reviewed", "authorized", "completed"];
+    const processedStatuses = ["result entered", "reportgenerated", "reviewed", "authorized", "completed", "rejected"];
 
     return receivingStatus === "received"
         && Boolean(sample?.sampleReceivedDate)

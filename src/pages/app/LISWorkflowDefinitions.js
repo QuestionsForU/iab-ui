@@ -248,6 +248,27 @@ const buildSampleWorkflowUpdate = ({ action, isCollection, actionDateTime, remar
     };
 };
 
+const buildSampleReRunUpdate = () => ({
+    status: "Received",
+    receivingStatus: "Received",
+    rejectionRemarks: "",
+    rejectionReason: "",
+    rejectedBy: "",
+    rejectedDate: "",
+});
+
+const buildResultReRunUpdate = () => ({
+    status: "ReportGenerated",
+    reviewedBy: "",
+    reviewDate: "",
+    authorizedBy: "",
+    authorizationDate: "",
+    rejectedBy: "",
+    rejectedDate: "",
+    technicianNote: "",
+    doctorNote: "",
+});
+
 const buildTechnicianApprovalUpdate = (reviewer, reviewedAt = new Date()) => {
     const reviewerName = String(reviewer || "").trim();
     if (!reviewerName) {
@@ -369,6 +390,8 @@ const reportRoutes = {
 export {
     buildDoctorAuthorizationUpdate,
     buildDoctorRejectionUpdate,
+    buildResultReRunUpdate,
+    buildSampleReRunUpdate,
     buildSampleWorkflowUpdate,
     buildTechnicianApprovalUpdate,
     buildTechnicianSampleRejectionUpdate,
